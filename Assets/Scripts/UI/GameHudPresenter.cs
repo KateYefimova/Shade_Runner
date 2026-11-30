@@ -17,6 +17,7 @@ public class GameHudPresenter : IDisposable
         model.HintChanged += OnHintChanged;
         model.AttemptStarted += OnAttemptStarted;
         model.PathHintChanged += view.SetPathHint;
+        model.ExposureChanged += view.SetExposed;
 
         view.PauseClicked += game.Pause;
         view.ResumeClicked += game.Resume;
@@ -25,6 +26,7 @@ public class GameHudPresenter : IDisposable
 
         view.SetMenuAvailable(game.HasMenu);
         view.SetAlarm(model.Alarm, true);
+        view.SetExposed(model.IsExposed);
         OnStateChanged(model.State);
         view.ShowControls(5f, 1f);
     }
@@ -36,6 +38,7 @@ public class GameHudPresenter : IDisposable
         model.HintChanged -= OnHintChanged;
         model.AttemptStarted -= OnAttemptStarted;
         model.PathHintChanged -= view.SetPathHint;
+        model.ExposureChanged -= view.SetExposed;
 
         view.PauseClicked -= game.Pause;
         view.ResumeClicked -= game.Resume;

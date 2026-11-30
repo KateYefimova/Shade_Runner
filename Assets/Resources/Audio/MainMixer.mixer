@@ -67,7 +67,7 @@ AudioMixerController:
   - guid: e12eb1e2b9327fc49b8087e0eadfe262
     name: SFXVolume
   - guid: 7101a6a90171b7646b9ad3145b1bb4f9
-    name: MyExposedParam
+    name: SFXCutoff
   - guid: f9f4a0b1b742e1b47bd7e094f536a868
     name: UIVolume
   m_AudioMixerGroupViews:

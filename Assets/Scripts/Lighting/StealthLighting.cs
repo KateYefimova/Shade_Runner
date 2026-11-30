@@ -10,11 +10,6 @@ public class StealthLighting : MonoBehaviour
     [SerializeField] private Color flashlightColor = new Color(1f, 0.88f, 0.55f);
     [SerializeField] private float flashlightIntensity = 1.3f;
 
-    [SerializeField] private float propRadius = 2.2f;
-    [SerializeField] private float propIntensity = 0.9f;
-
-    [SerializeField] private Color exitColor = new Color(0.3f, 1f, 0.6f);
-
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     private static void Register()
     {
@@ -29,8 +24,7 @@ public class StealthLighting : MonoBehaviour
     {
         DimGlobalLights();
         AddGuardFlashlights();
-        AddPropLights();
-        AddExitLight();
+        AddBoxShadows();
     }
 
     private void DimGlobalLights()
@@ -51,38 +45,27 @@ public class StealthLighting : MonoBehaviour
             GuardAI ai = vision.GetComponent<GuardAI>();
             if (ai == null || vision.GetComponentInChildren<GuardFlashlight>() != null) continue;
 
-            Light2D light = CreateLight("Flashlight", vision.transform, flashlightColor, flashlightIntensity);
-            light.pointLightOuterRadius = vision.ViewDistance;
-            light.pointLightInnerRadius = vision.ViewDistance * 0.3f;
-            light.pointLightOuterAngle = vision.ViewAngle;
-            light.pointLightInnerAngle = vision.ViewAngle * 0.6f;
+            StealthLight light = CreateLight("Flashlight", vision.transform);
+            light.Configure(StealthLightKind.Flashlight, vision.ViewDistance, vision.ViewAngle, flashlightColor, flashlightIntensity);
             light.gameObject.AddComponent<GuardFlashlight>().Init(ai);
         }
     }
 
-    private void AddPropLights()
+    private void AddBoxShadows()
     {
-        foreach (PropAnimation prop in FindObjectsByType<PropAnimation>(FindObjectsSortMode.None))
+        foreach (DraggableBox box in FindObjectsByType<DraggableBox>(FindObjectsSortMode.None))
         {
-            Light2D light = CreateLight("PropLight", prop.transform, PropColor(prop.name), propIntensity);
-            light.pointLightOuterRadius = propRadius;
-            light.pointLightInnerRadius = propRadius * 0.2f;
+            if (box.GetComponentInChildren<ShadowCaster2D>() != null) continue;
+
+            SpriteRenderer visual = box.GetComponentInChildren<SpriteRenderer>();
+            GameObject target = visual != null ? visual.gameObject : box.gameObject;
+            ShadowCaster2D caster = target.AddComponent<ShadowCaster2D>();
+            caster.selfShadows = false;
+            caster.castsShadows = true;
         }
     }
 
-    private void AddExitLight()
-    {
-        foreach (ExitZone exit in FindObjectsByType<ExitZone>(FindObjectsSortMode.None))
-        {
-            Light2D light = CreateLight("ExitLight", exit.transform, exitColor, 1f);
-            Bounds bounds = exit.GetComponent<Collider2D>().bounds;
-            light.transform.position = bounds.center;
-            light.pointLightOuterRadius = Mathf.Max(bounds.extents.x, bounds.extents.y) + 1.5f;
-            light.pointLightInnerRadius = 0.3f;
-        }
-    }
-
-    private static Light2D CreateLight(string objectName, Transform parent, Color color, float intensity)
+    private static StealthLight CreateLight(string objectName, Transform parent)
     {
         var go = new GameObject(objectName);
         go.transform.SetParent(parent, false);
@@ -90,26 +73,6 @@ public class StealthLighting : MonoBehaviour
             1f / Mathf.Max(0.0001f, Mathf.Abs(parent.lossyScale.x)),
             1f / Mathf.Max(0.0001f, Mathf.Abs(parent.lossyScale.y)),
             1f);
-
-        Light2D light = go.AddComponent<Light2D>();
-        light.lightType = Light2D.LightType.Point;
-        light.color = color;
-        light.intensity = intensity;
-        light.falloffIntensity = 0.6f;
-        light.pointLightOuterAngle = 360f;
-        light.pointLightInnerAngle = 360f;
-        light.shadowsEnabled = true;
-        light.shadowIntensity = 0.9f;
-        return light;
-    }
-
-    private static Color PropColor(string propName)
-    {
-        string lower = propName.ToLowerInvariant();
-        if (lower.Contains("warning") || lower.Contains("beacon")) return new Color(1f, 0.35f, 0.25f);
-        if (lower.Contains("reactor")) return new Color(0.4f, 1f, 0.55f);
-        if (lower.Contains("server")) return new Color(0.35f, 0.55f, 1f);
-        if (lower.Contains("vent")) return new Color(0.6f, 0.7f, 0.8f);
-        return new Color(0.2f, 0.9f, 1f);
+        return go.AddComponent<StealthLight>();
     }
 }

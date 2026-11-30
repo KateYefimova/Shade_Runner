@@ -14,6 +14,7 @@ public class GameSessionModel
     public float MaxAlarm { get; private set; }
     public int PathHintsUsed { get; private set; }
     public bool PathHintActive { get; private set; }
+    public bool IsExposed { get; private set; }
     public AttemptResult LastResult { get; private set; }
 
     public bool IsPlaying => State == GameState.Playing;
@@ -23,6 +24,7 @@ public class GameSessionModel
     public event Action<float> AlarmChanged;
     public event Action<string> HintChanged;
     public event Action<bool> PathHintChanged;
+    public event Action<bool> ExposureChanged;
     public event Action AttemptStarted;
 
     public void SetState(GameState newState, LoseReason reason = LoseReason.None)
@@ -68,6 +70,14 @@ public class GameSessionModel
         PathHintChanged?.Invoke(active);
     }
 
+    public void SetExposed(bool exposed)
+    {
+        if (IsExposed == exposed) return;
+
+        IsExposed = exposed;
+        ExposureChanged?.Invoke(exposed);
+    }
+
     public void SetResult(AttemptResult result)
     {
         LastResult = result;
@@ -76,6 +86,7 @@ public class GameSessionModel
     public void ResetForNewAttempt()
     {
         SetPathHint(false);
+        SetExposed(false);
         SetAlarm(0f);
         SetHint(string.Empty);
 

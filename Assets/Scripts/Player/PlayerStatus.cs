@@ -25,6 +25,8 @@ public class PlayerStatus : MonoBehaviour, IResettable
 
         if (GetComponent<PlayerFootsteps>() == null)
             gameObject.AddComponent<PlayerFootsteps>();
+        if (GetComponent<LightExposure>() == null)
+            gameObject.AddComponent<LightExposure>();
 
         if (spriteRenderer == null)
             spriteRenderer = GetComponentInChildren<SpriteRenderer>();

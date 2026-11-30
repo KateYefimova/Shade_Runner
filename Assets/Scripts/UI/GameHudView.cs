@@ -44,6 +44,8 @@ public class GameHudView : MonoBehaviour
     private ResultStatsView victoryStats;
     private ResultStatsView defeatStats;
     private Text pathHintLabel;
+    private Image exposureChip;
+    private Text exposureText;
     private CanvasGroup controlsHint;
     private Selectable focusTarget;
 
@@ -74,6 +76,13 @@ public class GameHudView : MonoBehaviour
     {
         alarmBar.SetValue(value, instant);
         vignette.SetAlarm(value);
+    }
+
+    public void SetExposed(bool exposed)
+    {
+        exposureText.text = exposed ? "НА СВІТЛІ" : "В ТІНІ";
+        exposureText.color = exposed ? new Color(1f, 0.75f, 0.3f) : new Color(0.6f, 0.68f, 0.9f);
+        exposureChip.color = exposed ? new Color(0.35f, 0.2f, 0.02f, 0.9f) : new Color(0.04f, 0.03f, 0.09f, 0.75f);
     }
 
     public void SetPathHint(bool active)
@@ -190,6 +199,7 @@ public class GameHudView : MonoBehaviour
         defeatScreen.SetActive(state == GameState.Lost);
         pauseButton.gameObject.SetActive(state == GameState.Playing);
         pathHintLabel.gameObject.SetActive(state == GameState.Playing);
+        exposureChip.gameObject.SetActive(state == GameState.Playing);
         vignette.SetVisible(state == GameState.Playing);
         defeatReasonText.text = defeatReason;
 
@@ -221,6 +231,24 @@ public class GameHudView : MonoBehaviour
         SetPathHint(false);
 
         controlsHint = BuildControlsHint(hintRoot.transform.parent);
+        BuildExposureChip(alarmBar.transform);
+    }
+
+    private void BuildExposureChip(Transform alarmBarTransform)
+    {
+        var bar = (RectTransform)alarmBarTransform;
+        RectTransform chip = UiFactory.CreateRect("ExposureChip", bar.parent);
+        chip.anchorMin = chip.anchorMax = bar.anchorMin;
+        chip.pivot = new Vector2(0.5f, 1f);
+        chip.anchoredPosition = bar.anchoredPosition - new Vector2(0f, bar.sizeDelta.y + 8f);
+        chip.sizeDelta = new Vector2(200f, 34f);
+        exposureChip = chip.gameObject.AddComponent<Image>();
+        exposureChip.raycastTarget = false;
+
+        exposureText = UiFactory.CreateText(chip, "Text", 20, Color.white, TextAnchor.MiddleCenter);
+        exposureText.fontStyle = FontStyle.Bold;
+        UiFactory.Stretch(exposureText.rectTransform);
+        SetExposed(false);
     }
 
     private static CanvasGroup BuildControlsHint(Transform parent)
