@@ -29,17 +29,16 @@ public class LightExposure : MonoBehaviour, IAlarmSource, IExposureSource, IRese
         float rise = 0f;
         bool exposed = false;
 
-        if (!status.IsInShadow)
+        Vector2 position = transform.position;
+        foreach (StealthLight light in StealthLight.Active)
         {
-            Vector2 position = transform.position;
-            foreach (StealthLight light in StealthLight.Active)
-            {
-                if (!light.IsDangerous || !light.Illuminates(position, occluders, buffer, transform)) continue;
+            bool lit = !status.IsInShadow && light.IsDangerous && light.Illuminates(position, occluders, buffer, transform);
+            light.SetAlert(lit);
+            if (!lit) continue;
 
-                exposed = true;
-                if (light.Kind == StealthLightKind.SecurityLamp)
-                    rise = Mathf.Max(rise, light.AlarmPerSecond);
-            }
+            exposed = true;
+            if (light.Kind == StealthLightKind.SecurityLamp)
+                rise = Mathf.Max(rise, light.AlarmPerSecond);
         }
 
         IsExposed = exposed;
@@ -50,6 +49,9 @@ public class LightExposure : MonoBehaviour, IAlarmSource, IExposureSource, IRese
 
     public void ResetState()
     {
+        foreach (StealthLight light in StealthLight.Active)
+            light.SetAlert(false);
+
         alarm = 0f;
         IsExposed = false;
     }
