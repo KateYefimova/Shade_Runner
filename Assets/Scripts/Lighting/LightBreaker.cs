@@ -4,6 +4,7 @@ using UnityEngine;
 public class LightBreaker : MonoBehaviour, IInteractable, IResettable
 {
     [SerializeField] private StealthLight[] controlledLights;
+    [SerializeField] private SecurityCamera[] controlledCameras;
     [SerializeField] private float restoreAfter = 8f;
     [SerializeField] private bool singleUse = false;
 
@@ -59,6 +60,10 @@ public class LightBreaker : MonoBehaviour, IInteractable, IResettable
         foreach (StealthLight light in controlledLights)
             if (light != null) light.SetPowered(!off);
 
+        if (controlledCameras != null)
+            foreach (SecurityCamera securityCamera in controlledCameras)
+                if (securityCamera != null) securityCamera.SetPowered(!off);
+
         UpdateIndicator();
     }
 
@@ -81,5 +86,9 @@ public class LightBreaker : MonoBehaviour, IInteractable, IResettable
         Gizmos.color = new Color(0.25f, 0.9f, 1f);
         foreach (StealthLight light in controlledLights)
             if (light != null) Gizmos.DrawLine(transform.position, light.transform.position);
+
+        if (controlledCameras == null) return;
+        foreach (SecurityCamera securityCamera in controlledCameras)
+            if (securityCamera != null) Gizmos.DrawLine(transform.position, securityCamera.transform.position);
     }
 }

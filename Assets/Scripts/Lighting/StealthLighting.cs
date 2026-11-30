@@ -24,7 +24,7 @@ public class StealthLighting : MonoBehaviour
     {
         DimGlobalLights();
         AddGuardFlashlights();
-        AddBoxShadows();
+        AddBlockerShadows();
     }
 
     private void DimGlobalLights()
@@ -51,18 +51,40 @@ public class StealthLighting : MonoBehaviour
         }
     }
 
-    private void AddBoxShadows()
+    private void AddBlockerShadows()
     {
         foreach (DraggableBox box in FindObjectsByType<DraggableBox>(FindObjectsSortMode.None))
-        {
-            if (box.GetComponentInChildren<ShadowCaster2D>() != null) continue;
+            AddShadow(box.gameObject);
 
-            SpriteRenderer visual = box.GetComponentInChildren<SpriteRenderer>();
-            GameObject target = visual != null ? visual.gameObject : box.gameObject;
-            ShadowCaster2D caster = target.AddComponent<ShadowCaster2D>();
-            caster.selfShadows = false;
-            caster.castsShadows = true;
+        foreach (DoorInteractable door in FindObjectsByType<DoorInteractable>(FindObjectsSortMode.None))
+            AddShadow(door.gameObject);
+    }
+
+    private static void AddShadow(GameObject owner)
+    {
+        if (owner.GetComponentInChildren<ShadowCaster2D>() != null) return;
+
+        foreach (Collider2D collider in owner.GetComponentsInChildren<Collider2D>())
+        {
+            if (collider.isTrigger) continue;
+
+            if (collider is BoxCollider2D box)
+                CreateCaster(box.transform, box.offset, box.size);
+            else
+                CreateCaster(null, collider.bounds.center, collider.bounds.size);
         }
+    }
+
+    private static void CreateCaster(Transform parent, Vector2 center, Vector2 size)
+    {
+        var go = new GameObject("ShadowShape");
+        ShadowCaster2D caster = go.AddComponent<ShadowCaster2D>();
+        caster.selfShadows = false;
+        caster.castsShadows = true;
+
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = center;
+        go.transform.localScale = new Vector3(size.x, size.y, 1f);
     }
 
     private static StealthLight CreateLight(string objectName, Transform parent)
