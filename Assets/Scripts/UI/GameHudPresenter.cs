@@ -23,8 +23,10 @@ public class GameHudPresenter : IDisposable
         view.ResumeClicked += game.Resume;
         view.RestartClicked += game.Restart;
         view.MenuClicked += game.ExitToMenu;
+        view.NextLevelClicked += game.LoadNextLevel;
 
         view.SetMenuAvailable(game.HasMenu);
+        view.SetNextLevelAvailable(game.HasNextLevel);
         view.SetAlarm(model.Alarm, true);
         view.SetExposed(model.IsExposed);
         OnStateChanged(model.State);
@@ -44,6 +46,7 @@ public class GameHudPresenter : IDisposable
         view.ResumeClicked -= game.Resume;
         view.RestartClicked -= game.Restart;
         view.MenuClicked -= game.ExitToMenu;
+        view.NextLevelClicked -= game.LoadNextLevel;
     }
 
     private void OnStateChanged(GameState state)

@@ -15,6 +15,16 @@ public class GameManager : MonoBehaviour
     public GameSessionModel Model { get; } = new GameSessionModel();
     public bool IsGameOver => Model.IsFinished;
     public bool HasMenu => Application.CanStreamedLevelBeLoaded(menuSceneName);
+    public bool HasNextLevel => NextSceneIndex >= 0;
+
+    private static int NextSceneIndex
+    {
+        get
+        {
+            int next = SceneManager.GetActiveScene().buildIndex + 1;
+            return next > 0 && next < SceneManager.sceneCountInBuildSettings ? next : -1;
+        }
+    }
 
     private readonly List<IAlarmSource> alarmSources = new List<IAlarmSource>();
     private readonly List<IInteractionHintSource> hintSources = new List<IInteractionHintSource>();
@@ -195,6 +205,18 @@ public class GameManager : MonoBehaviour
         {
             Time.timeScale = 1f;
             SceneManager.LoadScene(menuSceneName);
+        });
+    }
+
+    public void LoadNextLevel()
+    {
+        int next = NextSceneIndex;
+        if (next < 0) return;
+
+        ScreenFader.Run(() =>
+        {
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(next);
         });
     }
 

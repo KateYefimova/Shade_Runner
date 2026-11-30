@@ -33,6 +33,7 @@ public class GameHudView : MonoBehaviour
     public event Action ResumeClicked;
     public event Action RestartClicked;
     public event Action MenuClicked;
+    public event Action NextLevelClicked;
 
     private RectTransform hintRect;
     private Vector2 hintDefaultPosition;
@@ -48,6 +49,7 @@ public class GameHudView : MonoBehaviour
     private Text exposureText;
     private CanvasGroup controlsHint;
     private Selectable focusTarget;
+    private Button nextLevelButton;
 
     private void Awake()
     {
@@ -61,6 +63,7 @@ public class GameHudView : MonoBehaviour
         Bind(pauseRestartButton, () => RestartClicked?.Invoke());
         Bind(victoryRestartButton, () => RestartClicked?.Invoke());
         Bind(defeatRestartButton, () => RestartClicked?.Invoke());
+        Bind(nextLevelButton, () => NextLevelClicked?.Invoke());
 
         foreach (Button button in menuButtons)
             Bind(button, () => MenuClicked?.Invoke());
@@ -70,6 +73,11 @@ public class GameHudView : MonoBehaviour
     {
         foreach (Button button in menuButtons)
             if (button != null) button.gameObject.SetActive(available);
+    }
+
+    public void SetNextLevelAvailable(bool available)
+    {
+        nextLevelButton.gameObject.SetActive(available);
     }
 
     public void SetAlarm(float value, bool instant = false)
@@ -206,7 +214,7 @@ public class GameHudView : MonoBehaviour
         focusTarget = state switch
         {
             GameState.Paused => resumeButton,
-            GameState.Won => victoryRestartButton,
+            GameState.Won => nextLevelButton.gameObject.activeSelf ? nextLevelButton : victoryRestartButton,
             GameState.Lost => defeatRestartButton,
             _ => null
         };
@@ -221,6 +229,7 @@ public class GameHudView : MonoBehaviour
         vignette.Build(transform);
 
         victoryStats = BuildStats(victoryScreen);
+        nextLevelButton = CloneButton(victoryRestartButton, "NextLevelButton", "Наступний рівень");
         defeatStats = BuildStats(defeatScreen);
 
         pathHintLabel = UiFactory.CreateText(hintRoot.transform.parent, "PathHintLabel", 22, Color.white, TextAnchor.LowerLeft);
@@ -276,6 +285,20 @@ public class GameHudView : MonoBehaviour
         ResultStatsView stats = screen.AddComponent<ResultStatsView>();
         stats.Build(window.transform, 2);
         return stats;
+    }
+
+    private static Button CloneButton(Button source, string objectName, string label)
+    {
+        GameObject copy = Instantiate(source.gameObject, source.transform.parent);
+        copy.name = objectName;
+        copy.transform.SetSiblingIndex(source.transform.GetSiblingIndex());
+
+        Text text = copy.GetComponentInChildren<Text>();
+        if (text != null) text.text = label;
+
+        Button button = copy.GetComponent<Button>();
+        button.onClick.RemoveAllListeners();
+        return button;
     }
 
     private static void Bind(Button button, Action action)
