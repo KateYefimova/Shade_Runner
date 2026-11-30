@@ -5,6 +5,7 @@ public class LightBreaker : MonoBehaviour, IInteractable, IResettable
 {
     [SerializeField] private StealthLight[] controlledLights;
     [SerializeField] private SecurityCamera[] controlledCameras;
+    [SerializeField] private SignalBeam[] controlledBeams;
     [SerializeField] private float restoreAfter = 8f;
     [SerializeField] private bool singleUse = false;
 
@@ -64,6 +65,10 @@ public class LightBreaker : MonoBehaviour, IInteractable, IResettable
             foreach (SecurityCamera securityCamera in controlledCameras)
                 if (securityCamera != null) securityCamera.SetPowered(!off);
 
+        if (controlledBeams != null)
+            foreach (SignalBeam beam in controlledBeams)
+                if (beam != null) beam.SetPowered(!off);
+
         UpdateIndicator();
     }
 
@@ -90,5 +95,9 @@ public class LightBreaker : MonoBehaviour, IInteractable, IResettable
         if (controlledCameras == null) return;
         foreach (SecurityCamera securityCamera in controlledCameras)
             if (securityCamera != null) Gizmos.DrawLine(transform.position, securityCamera.transform.position);
+
+        if (controlledBeams == null) return;
+        foreach (SignalBeam beam in controlledBeams)
+            if (beam != null) Gizmos.DrawLine(transform.position, beam.transform.position);
     }
 }
