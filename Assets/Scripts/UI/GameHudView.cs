@@ -329,12 +329,12 @@ public class GameHudView : MonoBehaviour
         RectTransform panel = UiFactory.CreateRect("ControlsHint", parent);
         panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0f);
         panel.anchoredPosition = new Vector2(0f, 130f);
-        panel.sizeDelta = new Vector2(1300f, 56f);
+        panel.sizeDelta = new Vector2(1560f, 56f);
         panel.gameObject.AddComponent<Image>().color = new Color(0.04f, 0.03f, 0.09f, 0.8f);
 
         Text text = UiFactory.CreateText(panel, "Text", 24, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter);
         UiFactory.Stretch(text.rectTransform);
-        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     E — дія     H — шлях     Esc — пауза";
+        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     Q — крок у тінь     E — дія     H — шлях     Esc — пауза";
 
         CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0f;
