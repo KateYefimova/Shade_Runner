@@ -7,6 +7,7 @@ public class PlayerMovement : MonoBehaviour
     [Header("Speed")]
     [SerializeField] private float walkSpeed = 5f;
     [SerializeField] private float sneakSpeed = 2.5f;
+    [SerializeField] private float sprintSpeed = 8f;
     [SerializeField, Range(0.1f, 1f)] private float heldBoxSpeedMultiplier = 0.6f;
 
     [Header("Acceleration")]
@@ -14,6 +15,7 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private float deceleration = 45f;
 
     private Rigidbody2D rb;
+    private PlayerStamina stamina;
     private Vector2 input;
     private Vector2 currentVelocity;
     private bool isHoldingBox;
@@ -26,12 +28,15 @@ public class PlayerMovement : MonoBehaviour
         set => inputEnabled = value;
     }
     public bool IsSneaking { get; private set; }
+    public bool IsSprinting { get; private set; }
     public bool IsMoving => currentVelocity.sqrMagnitude > 0.01f;
     public Vector2 Velocity => currentVelocity;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        stamina = GetComponent<PlayerStamina>();
+        if (stamina == null) stamina = gameObject.AddComponent<PlayerStamina>();
 
         rb.gravityScale = 0f;
         rb.freezeRotation = true;
@@ -50,6 +55,7 @@ public class PlayerMovement : MonoBehaviour
         currentVelocity = Vector2.zero;
         isHoldingBox = false;
         IsSneaking = false;
+        IsSprinting = false;
         FacingDirection = Vector2.down;
         rb.linearVelocity = Vector2.zero;
     }
@@ -58,6 +64,7 @@ public class PlayerMovement : MonoBehaviour
     {
         input = Vector2.zero;
         IsSneaking = false;
+        IsSprinting = false;
 
         if (!InputEnabled || Keyboard.current == null)
             return;
@@ -72,6 +79,8 @@ public class PlayerMovement : MonoBehaviour
         input = input.normalized;
 
         IsSneaking = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+        IsSprinting = kb.spaceKey.isPressed && !IsSneaking && !isHoldingBox &&
+                      input.sqrMagnitude > 0.01f && stamina.CanSprint;
 
         if (input.sqrMagnitude > 0.01f && !isHoldingBox)
             FacingDirection = input;
@@ -79,7 +88,7 @@ public class PlayerMovement : MonoBehaviour
 
     private void FixedUpdate()
     {
-        float speed = IsSneaking ? sneakSpeed : walkSpeed;
+        float speed = IsSprinting ? sprintSpeed : IsSneaking ? sneakSpeed : walkSpeed;
         if (isHoldingBox)
             speed *= heldBoxSpeedMultiplier;
 

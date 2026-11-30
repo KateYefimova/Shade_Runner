@@ -15,3 +15,9 @@ public interface IExposureSource
 {
     bool IsExposed { get; }
 }
+
+public interface IStaminaSource
+{
+    float Stamina { get; }
+    bool IsExhausted { get; }
+}

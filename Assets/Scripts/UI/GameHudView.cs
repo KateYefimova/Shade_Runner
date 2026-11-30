@@ -47,6 +47,11 @@ public class GameHudView : MonoBehaviour
     private Text pathHintLabel;
     private Image exposureChip;
     private Text exposureText;
+    private GameObject staminaBar;
+    private RectTransform staminaFill;
+    private Image staminaFillImage;
+    private float staminaValue = 1f;
+    private bool isPlaying;
     private CanvasGroup controlsHint;
     private GameObject introLabel;
     private Selectable focusTarget;
@@ -92,6 +97,19 @@ public class GameHudView : MonoBehaviour
         exposureText.text = exposed ? "НА СВІТЛІ" : "В ТІНІ";
         exposureText.color = exposed ? new Color(1f, 0.75f, 0.3f) : new Color(0.6f, 0.68f, 0.9f);
         exposureChip.color = exposed ? new Color(0.35f, 0.2f, 0.02f, 0.9f) : new Color(0.04f, 0.03f, 0.09f, 0.75f);
+    }
+
+    public void SetStamina(float value, bool exhausted)
+    {
+        staminaValue = value;
+        staminaFill.anchorMax = new Vector2(Mathf.Clamp01(value), 1f);
+        staminaFillImage.color = exhausted ? new Color(1f, 0.35f, 0.3f) : new Color(0.4f, 0.85f, 1f);
+        UpdateStaminaVisibility();
+    }
+
+    private void UpdateStaminaVisibility()
+    {
+        staminaBar.SetActive(isPlaying && staminaValue < 0.999f);
     }
 
     public void SetPathHint(bool active)
@@ -215,6 +233,8 @@ public class GameHudView : MonoBehaviour
         pauseButton.gameObject.SetActive(state == GameState.Playing);
         pathHintLabel.gameObject.SetActive(state == GameState.Playing);
         exposureChip.gameObject.SetActive(state == GameState.Playing);
+        isPlaying = state == GameState.Playing;
+        UpdateStaminaVisibility();
         vignette.SetVisible(state == GameState.Playing);
         introLabel.SetActive(state == GameState.Intro);
         defeatReasonText.text = defeatReason;
@@ -267,6 +287,25 @@ public class GameHudView : MonoBehaviour
         exposureText.fontStyle = FontStyle.Bold;
         UiFactory.Stretch(exposureText.rectTransform);
         SetExposed(false);
+
+        RectTransform staminaRect = UiFactory.CreateRect("StaminaBar", chip.parent);
+        staminaRect.anchorMin = staminaRect.anchorMax = chip.anchorMin;
+        staminaRect.pivot = new Vector2(0.5f, 1f);
+        staminaRect.anchoredPosition = chip.anchoredPosition - new Vector2(0f, chip.sizeDelta.y + 8f);
+        staminaRect.sizeDelta = new Vector2(200f, 10f);
+        Image background = staminaRect.gameObject.AddComponent<Image>();
+        background.color = new Color(0.04f, 0.03f, 0.09f, 0.75f);
+        background.raycastTarget = false;
+
+        staminaFill = UiFactory.CreateRect("Fill", staminaRect);
+        staminaFill.anchorMin = Vector2.zero;
+        staminaFill.anchorMax = Vector2.one;
+        staminaFill.offsetMin = staminaFill.offsetMax = Vector2.zero;
+        staminaFillImage = staminaFill.gameObject.AddComponent<Image>();
+        staminaFillImage.raycastTarget = false;
+
+        staminaBar = staminaRect.gameObject;
+        SetStamina(1f, false);
     }
 
     private static GameObject BuildIntroLabel(Transform parent)
@@ -290,12 +329,12 @@ public class GameHudView : MonoBehaviour
         RectTransform panel = UiFactory.CreateRect("ControlsHint", parent);
         panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0f);
         panel.anchoredPosition = new Vector2(0f, 130f);
-        panel.sizeDelta = new Vector2(1100f, 56f);
+        panel.sizeDelta = new Vector2(1300f, 56f);
         panel.gameObject.AddComponent<Image>().color = new Color(0.04f, 0.03f, 0.09f, 0.8f);
 
         Text text = UiFactory.CreateText(panel, "Text", 24, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter);
         UiFactory.Stretch(text.rectTransform);
-        text.text = "WASD — рух     Shift — тихий крок     E — дія     H — шлях     Esc — пауза";
+        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     E — дія     H — шлях     Esc — пауза";
 
         CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0f;

@@ -29,6 +29,7 @@ public class GameManager : MonoBehaviour
     private readonly List<IAlarmSource> alarmSources = new List<IAlarmSource>();
     private readonly List<IInteractionHintSource> hintSources = new List<IInteractionHintSource>();
     private readonly List<IExposureSource> exposureSources = new List<IExposureSource>();
+    private readonly List<IStaminaSource> staminaSources = new List<IStaminaSource>();
     private float pathHintTimeLeft;
 
     private void Awake()
@@ -50,6 +51,7 @@ public class GameManager : MonoBehaviour
             if (mb is IAlarmSource alarm) alarmSources.Add(alarm);
             if (mb is IInteractionHintSource hint) hintSources.Add(hint);
             if (mb is IExposureSource exposure) exposureSources.Add(exposure);
+            if (mb is IStaminaSource stamina) staminaSources.Add(stamina);
         }
 
         Camera main = Camera.main;
@@ -259,6 +261,13 @@ public class GameManager : MonoBehaviour
         foreach (IExposureSource exposure in exposureSources)
             if (!(exposure is Object obj && obj == null) && exposure.IsExposed) exposed = true;
         Model.SetExposed(exposed);
+
+        foreach (IStaminaSource stamina in staminaSources)
+        {
+            if (stamina is Object obj && obj == null) continue;
+            Model.SetStamina(stamina.Stamina, stamina.IsExhausted);
+            break;
+        }
 
         if (hintSources.Count > 0)
         {

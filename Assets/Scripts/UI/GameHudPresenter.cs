@@ -19,6 +19,7 @@ public class GameHudPresenter : IDisposable
         model.AttemptStarted += OnAttemptStarted;
         model.PathHintChanged += view.SetPathHint;
         model.ExposureChanged += view.SetExposed;
+        model.StaminaChanged += OnStaminaChanged;
 
         view.PauseClicked += game.Pause;
         view.ResumeClicked += game.Resume;
@@ -30,6 +31,7 @@ public class GameHudPresenter : IDisposable
         view.SetNextLevelAvailable(game.HasNextLevel);
         view.SetAlarm(model.Alarm, true);
         view.SetExposed(model.IsExposed);
+        OnStaminaChanged();
         lastState = model.State;
         OnStateChanged(model.State);
         if (model.IsPlaying) view.ShowControls(5f, 1f);
@@ -43,6 +45,7 @@ public class GameHudPresenter : IDisposable
         model.AttemptStarted -= OnAttemptStarted;
         model.PathHintChanged -= view.SetPathHint;
         model.ExposureChanged -= view.SetExposed;
+        model.StaminaChanged -= OnStaminaChanged;
 
         view.PauseClicked -= game.Pause;
         view.ResumeClicked -= game.Resume;
@@ -65,6 +68,8 @@ public class GameHudPresenter : IDisposable
     }
 
     private void OnAlarmChanged(float value) => view.SetAlarm(value);
+
+    private void OnStaminaChanged() => view.SetStamina(model.Stamina, model.StaminaExhausted);
 
     private void OnHintChanged(string hint)
     {

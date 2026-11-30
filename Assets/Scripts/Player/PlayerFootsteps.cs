@@ -5,9 +5,11 @@ public class PlayerFootsteps : MonoBehaviour
 {
     [SerializeField] private float walkInterval = 0.38f;
     [SerializeField] private float sneakInterval = 0.62f;
+    [SerializeField] private float sprintInterval = 0.26f;
     [SerializeField] private float carryInterval = 0.52f;
     [SerializeField] private float walkVolume = 0.6f;
     [SerializeField] private float sneakVolume = 0.2f;
+    [SerializeField] private float sprintVolume = 0.9f;
 
     private PlayerMovement movement;
     private PlayerInteraction interaction;
@@ -46,13 +48,14 @@ public class PlayerFootsteps : MonoBehaviour
 
         bool carrying = interaction != null && interaction.IsHoldingBox;
         bool sneaking = movement.IsSneaking;
-        timer = carrying ? carryInterval : sneaking ? sneakInterval : walkInterval;
+        bool sprinting = movement.IsSprinting;
+        timer = carrying ? carryInterval : sprinting ? sprintInterval : sneaking ? sneakInterval : walkInterval;
 
         int index = Random.Range(0, clips.Length);
         if (clips.Length > 1 && index == lastClip) index = (index + 1) % clips.Length;
         lastClip = index;
 
         source.pitch = Random.Range(0.92f, 1.08f) * (carrying ? 0.9f : 1f);
-        source.PlayOneShot(clips[index], sneaking ? sneakVolume : walkVolume);
+        source.PlayOneShot(clips[index], sprinting ? sprintVolume : sneaking ? sneakVolume : walkVolume);
     }
 }
