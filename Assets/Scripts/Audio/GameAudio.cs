@@ -174,7 +174,7 @@ public class GameAudio : MonoBehaviour
     private void OnStateChanged(GameState state)
     {
         bool paused = state == GameState.Paused;
-        AudioListener.pause = state != GameState.Playing && !(paused && canMuffle);
+        AudioListener.pause = state != GameState.Playing && state != GameState.Intro && !(paused && canMuffle);
         targetCutoff = paused ? MuffledCutoff : OpenCutoff;
 
         if (state == GameState.Won && winClip != null) resultSource.PlayOneShot(winClip);

@@ -48,6 +48,7 @@ public class GameHudView : MonoBehaviour
     private Image exposureChip;
     private Text exposureText;
     private CanvasGroup controlsHint;
+    private GameObject introLabel;
     private Selectable focusTarget;
     private Button nextLevelButton;
 
@@ -132,6 +133,12 @@ public class GameHudView : MonoBehaviour
         StartCoroutine(FadeControls(holdTime, fadeTime));
     }
 
+    public void HideControls()
+    {
+        StopAllCoroutines();
+        controlsHint.alpha = 0f;
+    }
+
     private IEnumerator FadeControls(float holdTime, float fadeTime)
     {
         controlsHint.alpha = 1f;
@@ -209,6 +216,7 @@ public class GameHudView : MonoBehaviour
         pathHintLabel.gameObject.SetActive(state == GameState.Playing);
         exposureChip.gameObject.SetActive(state == GameState.Playing);
         vignette.SetVisible(state == GameState.Playing);
+        introLabel.SetActive(state == GameState.Intro);
         defeatReasonText.text = defeatReason;
 
         focusTarget = state switch
@@ -240,6 +248,7 @@ public class GameHudView : MonoBehaviour
         SetPathHint(false);
 
         controlsHint = BuildControlsHint(hintRoot.transform.parent);
+        introLabel = BuildIntroLabel(hintRoot.transform.parent);
         BuildExposureChip(alarmBar.transform);
     }
 
@@ -258,6 +267,22 @@ public class GameHudView : MonoBehaviour
         exposureText.fontStyle = FontStyle.Bold;
         UiFactory.Stretch(exposureText.rectTransform);
         SetExposed(false);
+    }
+
+    private static GameObject BuildIntroLabel(Transform parent)
+    {
+        RectTransform panel = UiFactory.CreateRect("IntroLabel", parent);
+        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(0.5f, 0f);
+        panel.anchoredPosition = new Vector2(0f, 60f);
+        panel.sizeDelta = new Vector2(760f, 56f);
+        panel.gameObject.AddComponent<Image>().color = new Color(0.04f, 0.03f, 0.09f, 0.8f);
+
+        Text text = UiFactory.CreateText(panel, "Text", 24, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter);
+        UiFactory.Stretch(text.rectTransform);
+        text.text = "Огляд рівня     Пробіл — пропустити";
+
+        panel.gameObject.SetActive(false);
+        return panel.gameObject;
     }
 
     private static CanvasGroup BuildControlsHint(Transform parent)

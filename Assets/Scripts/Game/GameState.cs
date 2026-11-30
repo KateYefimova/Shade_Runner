@@ -3,7 +3,8 @@ public enum GameState
     Playing,
     Paused,
     Won,
-    Lost
+    Lost,
+    Intro
 }
 
 public enum LoseReason

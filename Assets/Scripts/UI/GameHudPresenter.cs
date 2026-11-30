@@ -5,6 +5,7 @@ public class GameHudPresenter : IDisposable
     private readonly GameSessionModel model;
     private readonly GameHudView view;
     private readonly GameManager game;
+    private GameState lastState;
 
     public GameHudPresenter(GameSessionModel model, GameHudView view, GameManager game)
     {
@@ -29,8 +30,9 @@ public class GameHudPresenter : IDisposable
         view.SetNextLevelAvailable(game.HasNextLevel);
         view.SetAlarm(model.Alarm, true);
         view.SetExposed(model.IsExposed);
+        lastState = model.State;
         OnStateChanged(model.State);
-        view.ShowControls(5f, 1f);
+        if (model.IsPlaying) view.ShowControls(5f, 1f);
     }
 
     public void Dispose()
@@ -56,6 +58,10 @@ public class GameHudPresenter : IDisposable
 
         view.ShowState(state, DefeatText(model.LoseReason));
         view.SetHint(state == GameState.Playing ? model.InteractionHint : string.Empty, model.HintTarget);
+
+        if (state == GameState.Intro) view.HideControls();
+        else if (lastState == GameState.Intro && state == GameState.Playing) view.ShowControls(5f, 1f);
+        lastState = state;
     }
 
     private void OnAlarmChanged(float value) => view.SetAlarm(value);

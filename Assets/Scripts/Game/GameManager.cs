@@ -51,6 +51,27 @@ public class GameManager : MonoBehaviour
             if (mb is IInteractionHintSource hint) hintSources.Add(hint);
             if (mb is IExposureSource exposure) exposureSources.Add(exposure);
         }
+
+        Camera main = Camera.main;
+        if (main != null && main.GetComponent<CameraFlyby>() == null)
+            main.gameObject.AddComponent<CameraFlyby>();
+    }
+
+    public bool BeginIntro()
+    {
+        if (Model.State != GameState.Playing || Model.AttemptTime > 0f) return false;
+
+        Model.SetState(GameState.Intro);
+        Time.timeScale = 0f;
+        return true;
+    }
+
+    public void EndIntro()
+    {
+        if (Model.State != GameState.Intro) return;
+
+        Time.timeScale = 1f;
+        Model.SetState(GameState.Playing);
     }
 
     private void OnDestroy()
@@ -154,6 +175,8 @@ public class GameManager : MonoBehaviour
 
     public void Restart()
     {
+        if (Model.State == GameState.Intro) return;
+
         ScreenFader.Run(RestartNow);
     }
 
