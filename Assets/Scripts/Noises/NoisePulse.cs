@@ -7,22 +7,25 @@ public class NoisePulse : MonoBehaviour
     private float radius;
     private float duration;
     private float elapsed;
+    private Color baseColor;
 
     private static readonly Color PulseColor = new Color(0.4f, 0.9f, 1f, 1f);
 
-    public static void Spawn(Vector2 position, float radius, float duration = 0.6f)
+    // Лише візуальне кільце: охоронців не сповіщає (для цього NoiseSystem.Emit).
+    public static void Spawn(Vector2 position, float radius, float duration = 0.6f, Color? color = null)
     {
         GameObject go = new GameObject("NoisePulse");
         go.transform.position = position;
 
         NoisePulse pulse = go.AddComponent<NoisePulse>();
-        pulse.Init(radius, duration);
+        pulse.Init(radius, duration, color ?? PulseColor);
     }
 
-    private void Init(float radius, float duration)
+    private void Init(float radius, float duration, Color color)
     {
         this.radius = radius;
         this.duration = Mathf.Max(0.05f, duration);
+        baseColor = color;
 
         sprite = gameObject.AddComponent<SpriteRenderer>();
         sprite.sprite = NoiseVisuals.RingSprite;
@@ -55,7 +58,7 @@ public class NoisePulse : MonoBehaviour
         float diameter = Mathf.Lerp(0.3f, radius * 2f, eased);
         transform.localScale = new Vector3(diameter, diameter, 1f);
 
-        Color c = PulseColor;
+        Color c = baseColor;
         c.a = Mathf.Lerp(0.55f, 0f, t);
         sprite.color = c;
     }
