@@ -13,7 +13,11 @@ public class PlayerStatus : MonoBehaviour, IResettable
     private Vector3 startPosition;
     private Quaternion startRotation;
 
-    public bool IsInShadow { get; private set; }
+    private bool inShadowZone;
+
+    // у схованці гравця теж не видно: охоронці, камери й лампи перевіряють саме IsInShadow
+    public bool IsInShadow => inShadowZone || IsHidden;
+    public bool IsHidden { get; private set; }
     public bool IsCaught { get; private set; }
     public bool HasWon { get; private set; }
 
@@ -42,11 +46,16 @@ public class PlayerStatus : MonoBehaviour, IResettable
 
     public void SetInShadow(bool inShadow)
     {
-        if (IsCaught || HasWon || IsInShadow == inShadow) return;
+        if (IsCaught || HasWon || inShadowZone == inShadow) return;
 
-        IsInShadow = inShadow;
+        inShadowZone = inShadow;
         if (spriteRenderer != null)
             spriteRenderer.color = inShadow ? shadowColor : normalColor;
+    }
+
+    public void SetHidden(bool hidden)
+    {
+        IsHidden = hidden;
     }
 
     public void Caught()
@@ -70,7 +79,10 @@ public class PlayerStatus : MonoBehaviour, IResettable
     public void ResetState()
     {
         if (interaction != null)
+        {
             interaction.ReleaseHeld();
+            interaction.LeaveHiding(false);
+        }
 
         transform.SetPositionAndRotation(startPosition, startRotation);
         if (rb != null)
@@ -84,7 +96,8 @@ public class PlayerStatus : MonoBehaviour, IResettable
 
         IsCaught = false;
         HasWon = false;
-        IsInShadow = false;
+        inShadowZone = false;
+        IsHidden = false;
 
         if (spriteRenderer != null)
             spriteRenderer.color = normalColor;

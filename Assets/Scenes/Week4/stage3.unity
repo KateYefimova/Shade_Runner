@@ -19564,7 +19564,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fd78c6c335c5549d0aadff6ae071da5f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerInteraction
-  interactionDistance: 3.5
+  interactionDistance: 1.2
   interactableLayers:
     serializedVersion: 2
     m_Bits: 4294967295
