@@ -6,10 +6,6 @@ public class VolumeSettingsView : MonoBehaviour
 {
     [SerializeField] private float rowHeight = 44f;
     [SerializeField] private int fontSize = 24;
-    [SerializeField] private Color textColor = new Color(0.92f, 0.95f, 1f);
-    [SerializeField] private Color trackColor = new Color(0.08f, 0.07f, 0.16f);
-    [SerializeField] private Color fillColor = new Color(0.10f, 0.95f, 1f);
-    [SerializeField] private Color handleColor = new Color(1f, 0.20f, 0.75f);
 
     private static readonly (VolumeChannel channel, string label)[] Rows =
     {
@@ -84,7 +80,7 @@ public class VolumeSettingsView : MonoBehaviour
         text.font = font;
         text.text = label;
         text.fontSize = fontSize;
-        text.color = textColor;
+        text.color = UiTheme.Cream;
         text.alignment = TextAnchor.MiddleLeft;
         text.raycastTarget = false;
         labelRect.gameObject.AddComponent<LayoutElement>().preferredWidth = 180f;
@@ -100,13 +96,13 @@ public class VolumeSettingsView : MonoBehaviour
         track.anchorMin = new Vector2(0f, 0.35f);
         track.anchorMax = new Vector2(1f, 0.65f);
         track.offsetMin = track.offsetMax = Vector2.zero;
-        track.gameObject.AddComponent<Image>().color = trackColor;
+        StyleImage(track.gameObject.AddComponent<Image>(), UiTheme.Track, 6);
 
         RectTransform fillArea = CreateRect("FillArea", track);
         Stretch(fillArea);
         RectTransform fill = CreateRect("Fill", fillArea);
         Stretch(fill);
-        fill.gameObject.AddComponent<Image>().color = fillColor;
+        StyleImage(fill.gameObject.AddComponent<Image>(), UiTheme.Yellow, 6);
 
         RectTransform handleArea = CreateRect("HandleArea", root);
         Stretch(handleArea);
@@ -115,7 +111,7 @@ public class VolumeSettingsView : MonoBehaviour
         RectTransform handle = CreateRect("Handle", handleArea);
         handle.sizeDelta = new Vector2(20f, 0f);
         Image handleImage = handle.gameObject.AddComponent<Image>();
-        handleImage.color = handleColor;
+        StyleImage(handleImage, UiTheme.Cream, 8);
 
         Slider slider = root.gameObject.AddComponent<Slider>();
         slider.fillRect = fill;
@@ -125,6 +121,13 @@ public class VolumeSettingsView : MonoBehaviour
         slider.minValue = 0f;
         slider.maxValue = 1f;
         return slider;
+    }
+
+    private static void StyleImage(Image image, Color color, int radius)
+    {
+        image.sprite = UiTheme.RoundedSprite(radius);
+        image.type = Image.Type.Sliced;
+        image.color = color;
     }
 
     private Transform FindContainer()

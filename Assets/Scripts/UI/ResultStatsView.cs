@@ -9,8 +9,8 @@ public class ResultStatsView : MonoBehaviour
     private Text statsText;
     private GameObject starsRow;
 
-    private static readonly Color FilledStar = new Color(1f, 0.82f, 0.29f);
-    private static readonly Color EmptyStar = new Color(0.25f, 0.25f, 0.35f);
+    private static readonly Color FilledStar = UiTheme.Yellow;
+    private static readonly Color EmptyStar = UiTheme.Track;
 
     public void Build(Transform window, int siblingIndex)
     {
@@ -34,7 +34,7 @@ public class ResultStatsView : MonoBehaviour
             stars[i].raycastTarget = false;
         }
 
-        statsText = UiFactory.CreateText(window, "Stats", 24, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter);
+        statsText = UiFactory.CreateText(window, "Stats", 24, UiTheme.Cream, TextAnchor.MiddleCenter);
         statsText.transform.SetSiblingIndex(siblingIndex + 1);
         statsText.supportRichText = true;
         UiFactory.SetHeight(statsText.gameObject, 130f);

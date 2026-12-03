@@ -12,6 +12,7 @@ public class LightExposure : MonoBehaviour, IAlarmSource, IExposureSource, IRese
 
     public float CurrentAlarm => alarm;
     public bool IsExposed { get; private set; }
+    public bool IsInShadow => status != null && status.IsInShadow;
 
     private void Awake()
     {
