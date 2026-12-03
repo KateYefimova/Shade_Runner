@@ -31,9 +31,8 @@ public class HidingSpot : MonoBehaviour, IInteractable, IResettable
     {
         occupied = value;
 
-        AudioClip clip = value ? enterSound : exitSound;
-        if (playSound && clip != null)
-            audioSource.PlayOneShot(clip);
+        if (playSound)
+            audioSource.PlayClip(value ? enterSound : exitSound);
     }
 
     public void ResetState()

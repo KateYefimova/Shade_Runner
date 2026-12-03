@@ -37,8 +37,7 @@ public class Checkpoint : MonoBehaviour, IResettable
         reached = true;
         player.SetRespawnPoint(transform.position);
 
-        if (reachSound != null)
-            audioSource.PlayOneShot(reachSound);
+        audioSource.PlayClip(reachSound);
 
         UpdateVisual();
     }

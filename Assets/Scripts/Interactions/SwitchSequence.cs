@@ -1,8 +1,7 @@
 using UnityEngine;
 
-public class SwitchSequence : MonoBehaviour, IDoorController, IResettable
+public class SwitchSequence : DoorController, IResettable
 {
-    [SerializeField] private DoorInteractable[] controlledDoors;
     [SerializeField] private SequenceSwitch[] order;
 
     [Header("Sounds")]
@@ -15,27 +14,19 @@ public class SwitchSequence : MonoBehaviour, IDoorController, IResettable
 
     public bool CodeKnown { get; private set; }
     public bool IsSolved => progress >= order.Length;
-    public string Requirement => "перемикачі в правильному порядку";
-
-    public string Code
-    {
-        get
-        {
-            string code = "";
-            for (int i = 0; i < order.Length; i++)
-                code += (i > 0 ? " → " : "") + order[i].ColorName;
-            return code;
-        }
-    }
-
+    public string Code { get; private set; }
     public string Progress => progress + "/" + order.Length;
+    public override string Requirement => "перемикачі в правильному порядку";
 
-    private void Awake()
+    protected override void Awake()
     {
+        base.Awake();
         audioSource = SfxSource.Create(gameObject);
 
-        foreach (DoorInteractable door in controlledDoors)
-            door.AddController(this, false);
+        string[] names = new string[order.Length];
+        for (int i = 0; i < order.Length; i++)
+            names[i] = order[i].ColorName;
+        Code = string.Join(" → ", names);
     }
 
     public void RevealCode()
@@ -50,42 +41,30 @@ public class SwitchSequence : MonoBehaviour, IDoorController, IResettable
 
         if (order[progress] != pressed)
         {
-            progress = 0;
-            SetLamps(false);
-            Play(wrongSound);
+            ResetState();
+            audioSource.PlayClip(wrongSound);
             return;
         }
 
         pressed.SetLit(true);
         progress++;
 
-        if (!IsSolved)
+        if (IsSolved)
         {
-            Play(correctSound);
-            return;
+            SetDoorsActive(true);
+            audioSource.PlayClip(solvedSound);
         }
-
-        foreach (DoorInteractable door in controlledDoors)
-            door.SetControllerActive(this, true);
-        Play(solvedSound);
+        else
+        {
+            audioSource.PlayClip(correctSound);
+        }
     }
 
     // код гравець уже бачив, тому після рестарту його не ховаємо
     public void ResetState()
     {
         progress = 0;
-        SetLamps(false);
-    }
-
-    private void SetLamps(bool lit)
-    {
         foreach (SequenceSwitch sw in order)
-            sw.SetLit(lit);
-    }
-
-    private void Play(AudioClip clip)
-    {
-        if (clip != null)
-            audioSource.PlayOneShot(clip);
+            sw.SetLit(false);
     }
 }

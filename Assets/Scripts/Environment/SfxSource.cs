@@ -12,4 +12,10 @@ public static class SfxSource
 
         return source;
     }
+
+    public static void PlayClip(this AudioSource source, AudioClip clip)
+    {
+        if (clip != null)
+            source.PlayOneShot(clip);
+    }
 }

@@ -28,7 +28,6 @@ public class CodeNote : MonoBehaviour, IInteractable
             return;
 
         sequence.RevealCode();
-        if (readSound != null)
-            audioSource.PlayOneShot(readSound);
+        audioSource.PlayClip(readSound);
     }
 }

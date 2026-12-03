@@ -1,9 +1,8 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
-public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable, IDoorController
+public class SwitchInteractable : DoorController, IInteractable, IResettable
 {
-    [SerializeField] private DoorInteractable[] controlledDoors;
     [SerializeField] private bool startsOn = false;
     [Tooltip("Якщо вимкнено - термінал можна використати лише один раз за спробу")]
     [SerializeField] private bool canToggleBack = true;
@@ -19,17 +18,14 @@ public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable, IDo
     private AudioSource audioSource;
 
     public Transform HintAnchor => transform;
-    public string Requirement => "потрібен термінал";
+    public override string Requirement => "потрібен термінал";
+    protected override bool ActiveOnStart => startsOn;
 
-    private void Awake()
+    protected override void Awake()
     {
+        base.Awake();
         audioSource = SfxSource.Create(gameObject);
-
-        foreach (DoorInteractable door in controlledDoors)
-            door.AddController(this, startsOn);
-
-        isOn = startsOn;
-        UpdateIndicator();
+        SetOn(startsOn);
     }
 
     public bool CanInteract(PlayerInteraction player) => canToggleBack || isOn == startsOn;
@@ -41,40 +37,21 @@ public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable, IDo
 
     public void Interact(PlayerInteraction player)
     {
-        isOn = !isOn;
-
-        foreach (DoorInteractable door in controlledDoors)
-            door.SetControllerActive(this, isOn);
-
-        if (switchSound != null)
-            audioSource.PlayOneShot(switchSound);
-
-        UpdateIndicator();
+        SetOn(!isOn);
+        SetDoorsActive(isOn);
+        audioSource.PlayClip(switchSound);
     }
 
     // двері скидаються самі, тут тільки стан термінала
     public void ResetState()
     {
-        isOn = startsOn;
-        UpdateIndicator();
+        SetOn(startsOn);
     }
 
-    private void UpdateIndicator()
+    private void SetOn(bool on)
     {
+        isOn = on;
         if (indicator != null)
             indicator.color = isOn ? onColor : offColor;
-    }
-
-    private void OnDrawGizmosSelected()
-    {
-        if (controlledDoors == null)
-            return;
-
-        Gizmos.color = Color.green;
-        foreach (DoorInteractable door in controlledDoors)
-        {
-            if (door != null)
-                Gizmos.DrawLine(transform.position, door.transform.position);
-        }
     }
 }
