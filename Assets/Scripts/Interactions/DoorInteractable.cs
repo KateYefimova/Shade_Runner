@@ -17,16 +17,18 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     private float closedAngle;
     private bool isOpen;
     private bool controlledBySwitch;
+    private float swingAngle;
 
     public Transform HintAnchor => transform;
 
-    private float TargetAngle => isOpen ? closedAngle + openAngle : closedAngle;
+    private float TargetAngle => isOpen ? closedAngle + swingAngle : closedAngle;
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         audioSource = SfxSource.Create(gameObject);
         closedAngle = rb.rotation;
+        swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
     }
@@ -51,7 +53,25 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
             return;
         }
 
-        SetOpen(!isOpen);
+        if (isOpen)
+            SetOpen(false);
+        else
+            SetOpen(true, player.transform.position);
+    }
+
+    // відчиняємо в бік від того, хто відчиняє, щоб стулка його не штовхала
+    public void SetOpen(bool open, Vector2 opener)
+    {
+        if (open && !isOpen)
+        {
+            float rad = closedAngle * Mathf.Deg2Rad;
+            Vector2 along = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+            Vector2 toOpener = opener - (Vector2)transform.position;
+            float side = along.x * toOpener.y - along.y * toOpener.x;
+            swingAngle = side > 0f ? -Mathf.Abs(openAngle) : Mathf.Abs(openAngle);
+        }
+
+        SetOpen(open);
     }
 
     // стартовий стан беремо з термінала, щоб після рестарту двері і термінал не розходились
@@ -82,6 +102,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public void ResetState()
     {
+        swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
     }
