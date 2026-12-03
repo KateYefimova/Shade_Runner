@@ -15,6 +15,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     [SerializeField] private AudioClip lockedSound;
 
     private Rigidbody2D rb;
+    private Transform player;
     private AudioSource audioSource;
     private float closedAngle;
     private bool isOpen;
@@ -38,6 +39,10 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
         swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
+
+        PlayerStatus status = FindAnyObjectByType<PlayerStatus>();
+        if (status != null)
+            player = status.transform;
     }
 
     public bool CanInteract(PlayerInteraction player) => true;
@@ -118,7 +123,11 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
         else
             active.Remove(controller);
 
-        SetOpen(active.Count == controllers.Count);
+        bool open = active.Count == controllers.Count;
+        if (open && player != null)
+            SetOpen(true, player.position);
+        else
+            SetOpen(open);
     }
 
     public void SetOpen(bool open)

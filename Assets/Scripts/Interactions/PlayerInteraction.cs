@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -36,6 +37,9 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
 
     public bool IsHoldingBox => heldBox != null;
     public bool IsHiding => hidingSpot != null;
+    public bool IsCrawling => crawl != null;
+
+    private Coroutine crawl;
 
     public string CurrentHint
     {
@@ -172,6 +176,42 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         hidingSpot = null;
     }
 
+    // поки гравець у вентиляції, його не видно і він не керується
+    public void CrawlTo(Vector2 exit, float duration)
+    {
+        if (crawl != null || hidingSpot != null || heldBox != null)
+            return;
+
+        crawl = StartCoroutine(Crawl(exit, duration));
+    }
+
+    private IEnumerator Crawl(Vector2 exit, float duration)
+    {
+        currentTarget = null;
+        ClearHighlight();
+        movement.ResetMotion();
+        movement.InputEnabled = false;
+        SetBodyVisible(false);
+        status.SetHidden(true);
+
+        yield return new WaitForSeconds(duration);
+
+        MoveTo(exit);
+        StopCrawl();
+    }
+
+    public void StopCrawl()
+    {
+        if (crawl == null)
+            return;
+
+        StopCoroutine(crawl);
+        crawl = null;
+        SetBodyVisible(true);
+        movement.InputEnabled = true;
+        status.SetHidden(false);
+    }
+
     private void MoveTo(Vector2 position)
     {
         playerRb.position = position;
@@ -278,6 +318,7 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         ClearHighlight();
         ReleaseHeld();
         LeaveHiding(false);
+        StopCrawl();
     }
 
     private void OnDrawGizmosSelected()
