@@ -12,6 +12,8 @@ public class GuardAI : MonoBehaviour, IResettable
 
     [Header("Patrol Settings")]
     [SerializeField] private float waitTime = 2f;
+    [Tooltip("Максимум секунд на дорогу до однієї точки. Потім точка пропускається. Має бути більшим за найдовший легітимний перехід.")]
+    [SerializeField] private float pointTimeout = 15f;
     [Tooltip("Якщо точка маршруту далі за це значення від прохідного вузла графа, у консолі буде попередження.")]
     [SerializeField] private float maxPointDistanceToGraph = 0.4f;
 
@@ -29,6 +31,7 @@ public class GuardAI : MonoBehaviour, IResettable
     private bool needsDestination = true;
 
     private float waitTimer;
+    private float pointTimer;
     private int currentIndex;
     private int direction = 1;
 
@@ -36,6 +39,9 @@ public class GuardAI : MonoBehaviour, IResettable
         guardPatrol != null
             ? guardPatrol.FacingDirection
             : Vector2.right;
+
+    // true, коли охоронець дійшов до точки й чекає (GuardChase використовує це для виходу зі стану Return)
+    public bool IsWaitingAtPoint => isWaiting;
 
     private void Awake()
     {
@@ -67,6 +73,10 @@ public class GuardAI : MonoBehaviour, IResettable
         if (!patrolEnabled)
             return;
 
+        // Пауза, перемога, поразка: ні таймерів очікування, ні нових шляхів.
+        if (!GameManager.IsGameplayActive)
+            return;
+
         if (isWaiting)
         {
             waitTimer -= Time.deltaTime;
@@ -92,8 +102,14 @@ public class GuardAI : MonoBehaviour, IResettable
         if (!hasDestination)
             return;
 
-        if (guardPatrol.HasReachedDestination())
+        pointTimer -= Time.deltaTime;
+        bool timedOut = pointTimer <= 0f;
+
+        if (guardPatrol.HasReachedDestination() || timedOut)
         {
+            if (timedOut && debugLogs)
+                Debug.LogWarning($"GuardAI ({name}): таймаут точки {currentIndex + 1}, пропускаю.", this);
+
             hasDestination = false;
             isWaiting = true;
             waitTimer = waitTime;
@@ -101,7 +117,7 @@ public class GuardAI : MonoBehaviour, IResettable
         }
     }
 
-    // false: патруль призупинено (погоня/пошук). true: продовжуємо маршрут
+    // false: патруль призупинено (погоня/пошук/шум). true: продовжуємо маршрут
     // з тієї самої точки, до якої охоронець ішов або в якій стояв.
     public void SetPatrolEnabled(bool value)
     {
@@ -150,6 +166,7 @@ public class GuardAI : MonoBehaviour, IResettable
     {
         needsDestination = false;
         hasDestination = true;
+        pointTimer = pointTimeout;
 
         if (debugLogs)
             Debug.Log(

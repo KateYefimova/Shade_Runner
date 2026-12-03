@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
@@ -31,6 +30,7 @@ public class GuardVisionConeVisual : MonoBehaviour
 
     private Mesh coneMesh;
     private Material material;
+    private MeshRenderer meshRenderer;
     private Vector3[] vertices;
     private Color[] colors;
     private float blinkPhase;
@@ -52,7 +52,7 @@ public class GuardVisionConeVisual : MonoBehaviour
         if (material.HasProperty("_Color"))
             material.color = Color.white;
 
-        MeshRenderer meshRenderer = GetComponent<MeshRenderer>();
+        meshRenderer = GetComponent<MeshRenderer>();
         meshRenderer.material = material;
         meshRenderer.sortingLayerName = sortingLayerName;
         meshRenderer.sortingOrder = sortingOrder;
@@ -85,6 +85,15 @@ public class GuardVisionConeVisual : MonoBehaviour
                 "GuardVisionConeVisual: не знайдено GuardVision/GuardAI!", this);
             return;
         }
+
+        // Оглушений охоронець нічого не бачить: конус прихований.
+        if (!vision.DetectionEnabled)
+        {
+            meshRenderer.enabled = false;
+            return;
+        }
+
+        meshRenderer.enabled = true;
 
         Color color = GetCurrentColor();
         UpdateCone(color);
