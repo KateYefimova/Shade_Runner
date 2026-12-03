@@ -3,7 +3,8 @@ using UnityEngine.InputSystem;
 
 // Оглушення охоронця (додаткове завдання №17). Вішається на героя.
 // Клавіша stunKey: герой, що непомітно підійшов ззаду, одним прийомом оглушує охоронця.
-// Оглушений охоронець стоїть, нічого не бачить і не вбиває дотиком, потім повертається до маршруту.
+// Коли оглушення можливе, охоронця підсвічує кільце. Оглушений охоронець стоїть,
+// нічого не бачить і не вбиває дотиком, потім повертається до маршруту.
 public class GuardStunner : MonoBehaviour
 {
     [Header("Input")]
@@ -11,71 +12,109 @@ public class GuardStunner : MonoBehaviour
 
     [Header("Stun")]
     [Tooltip("Максимальна відстань до охоронця (центр до центра).")]
-    [SerializeField] private float stunRange = 1.2f;
+    [SerializeField] private float stunRange = 2f;
     [Tooltip("Ширина заднього сектора охоронця, у градусах. 120 = герой має бути в межах ±60° від напрямку за спиною.")]
     [SerializeField, Range(30f, 180f)] private float behindArc = 120f;
     [Tooltip("На скільки секунд оглушується охоронець.")]
     [SerializeField] private float stunDuration = 4f;
 
     [Header("Debug")]
-    [Tooltip("Пише в консоль, що відбувається на кожному кроці (готовність, натискання, причини відмови).")]
+    [Tooltip("Пише в консоль готовність, натискання й причини відмови.")]
     [SerializeField] private bool debugLogs = true;
+
+    private const float RefreshInterval = 2f;
+
+    private GuardChase[] guards = new GuardChase[0];
+    private float nextRefreshTime;
+    private GuardChase highlighted;
 
     private void Awake()
     {
         if (debugLogs)
-            Debug.Log($"GuardStunner: готовий на '{name}', клавіша {stunKey}.", this);
+            Debug.Log($"GuardStunner: готовий на '{name}', клавіша {stunKey}, радіус {stunRange:F1}.", this);
+    }
+
+    private void OnDisable()
+    {
+        SetHighlight(null);
     }
 
     private void Update()
     {
-        Keyboard keyboard = Keyboard.current;
-
-        if (keyboard == null)
+        if (!GameManager.IsGameplayActive)
+        {
+            SetHighlight(null);
             return;
+        }
 
-        if (!keyboard[stunKey].wasPressedThisFrame)
+        RefreshGuards();
+
+        // Кого можна оглушити просто зараз: його ж і підсвічуємо
+        GuardChase target = FindTarget(false);
+        SetHighlight(target);
+
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null || !keyboard[stunKey].wasPressedThisFrame)
             return;
 
         if (debugLogs)
             Debug.Log($"GuardStunner: натиснуто {stunKey}.", this);
 
-        if (!GameManager.IsGameplayActive)
+        if (target == null)
         {
-            if (debugLogs)
-                Debug.Log("GuardStunner: гра не в стані Playing (пауза/фінал), ігнорую.", this);
+            // Повторний пошук із логами причин відмови
+            FindTarget(true);
+            Log("немає охоронця, якого можна оглушити (потрібно підійти ззаду непомітно).");
             return;
         }
 
-        TryStun();
+        if (target.TryStun(stunDuration))
+        {
+            SetHighlight(null);
+            Log($"оглушено '{target.name}' на {stunDuration:F1} с.");
+        }
+        else
+        {
+            Log($"'{target.name}': TryStun повернув false.");
+        }
     }
 
-    private void TryStun()
+    private void RefreshGuards()
+    {
+        if (Time.time < nextRefreshTime && guards.Length > 0)
+            return;
+
+        nextRefreshTime = Time.time + RefreshInterval;
+        guards = FindObjectsByType<GuardChase>(FindObjectsSortMode.None);
+    }
+
+    // Найближчий охоронець, якого герой може оглушити зараз (або null)
+    private GuardChase FindTarget(bool logReasons)
     {
         Vector2 playerPosition = transform.position;
-
-        GuardChase[] guards = FindObjectsByType<GuardChase>(FindObjectsSortMode.None);
-
-        if (guards.Length == 0 && debugLogs)
-            Debug.LogWarning("GuardStunner: у сцені немає жодного GuardChase.", this);
 
         GuardChase best = null;
         float bestDistance = float.MaxValue;
 
         foreach (GuardChase guard in guards)
         {
+            if (guard == null)
+                continue;
+
             Vector2 guardPosition = guard.Position;
             float distance = Vector2.Distance(playerPosition, guardPosition);
 
             if (!guard.CanBeStunned)
             {
-                Log($"'{guard.name}': не можна оглушити (стан {guard.CurrentStateName}).");
+                if (logReasons)
+                    Log($"'{guard.name}': не можна оглушити (стан {guard.CurrentStateName}).");
                 continue;
             }
 
             if (distance > stunRange)
             {
-                Log($"'{guard.name}': задалеко ({distance:F2} > {stunRange:F2}).");
+                if (logReasons)
+                    Log($"'{guard.name}': задалеко ({distance:F2} > {stunRange:F2}).");
                 continue;
             }
 
@@ -84,14 +123,16 @@ public class GuardStunner : MonoBehaviour
 
             if (!IsBehind(guard, playerPosition, guardPosition, distance, out float angle))
             {
-                Log($"'{guard.name}': герой не ззаду (кут {angle:F0}°, потрібно від {180f - behindArc / 2f:F0}°).");
+                if (logReasons)
+                    Log($"'{guard.name}': герой не ззаду (кут {angle:F0}°, потрібно від {180f - behindArc / 2f:F0}°).");
                 continue;
             }
 
             // Стіна між героєм і охоронцем: прийом неможливий
             if (Physics2D.Linecast(playerPosition, guardPosition, guard.ObstacleLayer).collider != null)
             {
-                Log($"'{guard.name}': між вами перешкода.");
+                if (logReasons)
+                    Log($"'{guard.name}': між вами перешкода.");
                 continue;
             }
 
@@ -99,16 +140,7 @@ public class GuardStunner : MonoBehaviour
             bestDistance = distance;
         }
 
-        if (best == null)
-        {
-            Log("немає охоронця, якого можна оглушити (потрібно підійти ззаду непомітно).");
-            return;
-        }
-
-        if (best.TryStun(stunDuration))
-            Log($"оглушено '{best.name}' на {stunDuration:F1} с.");
-        else
-            Log($"'{best.name}': TryStun повернув false.");
+        return best;
     }
 
     private bool IsBehind(GuardChase guard, Vector2 playerPosition, Vector2 guardPosition, float distance, out float angle)
@@ -125,6 +157,20 @@ public class GuardStunner : MonoBehaviour
 
         // Позаду: кут між напрямком охоронця і напрямком до героя близький до 180°
         return angle >= 180f - behindArc / 2f;
+    }
+
+    private void SetHighlight(GuardChase target)
+    {
+        if (highlighted == target)
+            return;
+
+        if (highlighted != null)
+            highlighted.SetStunHint(false);
+
+        highlighted = target;
+
+        if (highlighted != null)
+            highlighted.SetStunHint(true);
     }
 
     private void Log(string message)

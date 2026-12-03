@@ -39,6 +39,10 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
     [Header("Stun")]
     [Tooltip("Колір спрайта охоронця під час оглушення.")]
     [SerializeField] private Color stunnedTint = new Color(0.55f, 0.65f, 1f, 1f);
+    [Tooltip("Колір кільця-підсвітки, коли охоронця можна оглушити.")]
+    [SerializeField] private Color stunHintColor = new Color(0.45f, 1f, 0.55f, 1f);
+    [Tooltip("Діаметр кільця-підсвітки в світових юнітах.")]
+    [SerializeField] private float stunHintSize = 1.4f;
 
     [Header("Audio")]
     [Tooltip("Мінімальний інтервал між однаковими звуками охоронця (сек).")]
@@ -46,6 +50,7 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
 
     private Rigidbody2D rb;
     private SpriteRenderer bodySprite;
+    private SpriteRenderer stunHint;
     private Color normalColor = Color.white;
 
     private GuardPatrol guardPatrol;
@@ -207,6 +212,7 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         guardPatrol.StopNavigation();
         guardVision.SetDetectionEnabled(false);
 
+        SetStunHint(false);
         ApplyStunVisual(true);
         return true;
     }
@@ -219,6 +225,48 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         // Відновлює поведінку: назад до маршруту з тієї ж точки
         state = State.Return;
         guardAI.SetPatrolEnabled(true);
+    }
+
+    private void Update()
+    {
+        // Кільце-підсвітка м'яко пульсує, поки охоронця можна оглушити
+        if (stunHint == null || !stunHint.enabled)
+            return;
+
+        Color c = stunHintColor;
+        c.a = Mathf.Lerp(0.45f, 1f, Mathf.PingPong(Time.time * 3f, 1f));
+        stunHint.color = c;
+    }
+
+    // Викликає GuardStunner: true, коли герой стоїть там, звідки охоронця можна оглушити.
+    public void SetStunHint(bool visible)
+    {
+        if (visible && stunHint == null)
+            CreateStunHint();
+
+        if (stunHint != null)
+            stunHint.enabled = visible;
+    }
+
+    private void CreateStunHint()
+    {
+        GameObject go = new GameObject("StunHint");
+        go.transform.SetParent(transform, false);
+
+        // Компенсуємо масштаб батька, щоб розмір кільця не залежав від scale охоронця
+        float parentScale = Mathf.Max(0.0001f, Mathf.Abs(transform.lossyScale.x));
+        go.transform.localScale = Vector3.one * (stunHintSize / parentScale);
+
+        stunHint = go.AddComponent<SpriteRenderer>();
+        stunHint.sprite = NoiseVisuals.RingSprite;
+        stunHint.color = stunHintColor;
+        stunHint.sortingLayerName = "Default";
+        stunHint.sortingOrder = 8;
+
+        if (NoiseVisuals.UnlitMaterial != null)
+            stunHint.sharedMaterial = NoiseVisuals.UnlitMaterial;
+
+        stunHint.enabled = false;
     }
 
     private void ApplyStunVisual(bool stunned)
@@ -322,6 +370,7 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
 
         guardVision.SetDetectionEnabled(true);
         ApplyStunVisual(false);
+        SetStunHint(false);
 
         guardAI.SetPatrolEnabled(true);
 
