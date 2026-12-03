@@ -7,6 +7,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     [SerializeField] private float openAngle = -90f;
     [SerializeField] private float rotationSpeed = 150f;
     [SerializeField] private bool startsOpen = false;
+    [SerializeField] private KeycardPickup requiredCard;
 
     [Header("Sounds")]
     [SerializeField] private AudioClip openSound;
@@ -25,6 +26,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public Transform HintAnchor => transform;
     private bool IsControlled => controllers.Count > 0;
+    private bool NeedsCard => requiredCard != null && !requiredCard.IsCollected;
 
     private float TargetAngle => isOpen ? closedAngle + swingAngle : closedAngle;
 
@@ -40,10 +42,13 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public bool CanInteract(PlayerInteraction player) => true;
 
-    public bool IsLocked(PlayerInteraction player) => IsControlled;
+    public bool IsLocked(PlayerInteraction player) => IsControlled || NeedsCard;
 
     public string GetActionHint(PlayerInteraction player)
     {
+        if (NeedsCard && !isOpen)
+            return "Зачинено: потрібна картка доступу";
+
         if (!IsControlled)
             return isOpen ? "Зачинити двері" : "Відчинити двері";
 
@@ -59,7 +64,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public void Interact(PlayerInteraction player)
     {
-        if (IsControlled)
+        if (IsControlled || (NeedsCard && !isOpen))
         {
             Play(lockedSound);
             return;
