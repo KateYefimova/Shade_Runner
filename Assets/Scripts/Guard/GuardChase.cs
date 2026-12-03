@@ -4,14 +4,16 @@ using UnityEngine;
 [RequireComponent(typeof(GuardPatrol))]
 [RequireComponent(typeof(GuardAI))]
 [RequireComponent(typeof(GuardVision))]
-public class GuardChase : MonoBehaviour, IResettable
+public class GuardChase : MonoBehaviour, IResettable, INoiseListener
 {
     private enum State
     {
         Patrol,
         Chase,
-        Search,
-        Look
+        Search,       // пошук героя в останній відомій позиції
+        Investigate,  // перевірка місця шуму (шумна поверхня, приманка)
+        Look,         // огляд місця після Search / Investigate
+        Return        // повернення до маршруту
     }
 
     [Header("Chase Settings")]
@@ -20,7 +22,20 @@ public class GuardChase : MonoBehaviour, IResettable
 
     [Header("Search Settings")]
     [SerializeField] private float searchSpeed = 2.5f;
+    [Tooltip("Максимум секунд на дорогу до останньої відомої позиції.")]
+    [SerializeField] private float searchTimeout = 8f;
     [SerializeField] private float lookTime = 2f;
+
+    [Header("Noise Investigation")]
+    [SerializeField] private float investigateSpeed = 2.5f;
+    [Tooltip("Максимум секунд на дорогу до місця шуму.")]
+    [SerializeField] private float investigateTimeout = 8f;
+    [Tooltip("Скільки охоронець оглядає місце шуму.")]
+    [SerializeField] private float investigateLookTime = 1.5f;
+
+    [Header("Audio")]
+    [Tooltip("Мінімальний інтервал між однаковими звуками охоронця (сек).")]
+    [SerializeField] private float soundCooldown = 1f;
 
     private Rigidbody2D rb;
 
@@ -29,11 +44,18 @@ public class GuardChase : MonoBehaviour, IResettable
     private GuardVision guardVision;
 
     private State state = State.Patrol;
-    
+
     public string CurrentStateName => state.ToString();
 
-    private Vector2 searchTarget;
+    // INoiseListener
+    public Vector2 Position => rb != null ? rb.position : (Vector2)transform.position;
+
+    private Vector2 targetPosition;
+    private float moveTimer;
     private float lookTimer;
+
+    private float lastDetectedSoundTime = -999f;
+    private float lastSearchSoundTime = -999f;
 
     private void Awake()
     {
@@ -44,10 +66,20 @@ public class GuardChase : MonoBehaviour, IResettable
         guardVision = GetComponent<GuardVision>();
     }
 
+    private void OnEnable()
+    {
+        NoiseSystem.Register(this);
+    }
+
+    private void OnDisable()
+    {
+        NoiseSystem.Unregister(this);
+    }
+
     private void FixedUpdate()
     {
-        if (GameManager.Instance != null &&
-            GameManager.Instance.IsGameOver)
+        // Пауза, перемога, поразка: жодних переходів станів, звуків і нових цілей.
+        if (!GameManager.IsGameplayActive)
             return;
 
         if (guardVision.IsPlayerDetected)
@@ -57,8 +89,7 @@ public class GuardChase : MonoBehaviour, IResettable
                 state = State.Chase;
                 guardAI.SetPatrolEnabled(false);
 
-                if (GameAudio.Instance != null)
-                    GameAudio.Instance.PlayGuardDetected();
+                PlayDetectedSound();
             }
 
             ChasePlayer();
@@ -68,24 +99,34 @@ public class GuardChase : MonoBehaviour, IResettable
         if (state == State.Chase)
         {
             state = State.Search;
+            moveTimer = searchTimeout;
 
-            if (GameAudio.Instance != null)
-                GameAudio.Instance.PlayGuardSearch();
+            PlaySearchSound();
 
-            searchTarget = guardVision.LastSeenPosition;
+            targetPosition = guardVision.LastSeenPosition;
 
+            // Зупинка гарантує свіжий запит шляху (без throttle після погоні)
+            guardPatrol.StopNavigation();
             guardPatrol.SetNavigationSpeed(searchSpeed);
-            guardPatrol.SetNavigationDestination(searchTarget);
+            guardPatrol.SetNavigationDestination(targetPosition);
         }
 
         if (state == State.Search)
         {
-            if (guardPatrol.HasReachedDestination())
-            {
-                state = State.Look;
-                lookTimer = lookTime;
-                guardPatrol.StopNavigation();
-            }
+            moveTimer -= Time.fixedDeltaTime;
+
+            if (guardPatrol.HasReachedDestination() || moveTimer <= 0f)
+                BeginLook(lookTime);
+
+            return;
+        }
+
+        if (state == State.Investigate)
+        {
+            moveTimer -= Time.fixedDeltaTime;
+
+            if (guardPatrol.HasReachedDestination() || moveTimer <= 0f)
+                BeginLook(investigateLookTime);
 
             return;
         }
@@ -96,12 +137,54 @@ public class GuardChase : MonoBehaviour, IResettable
 
             if (lookTimer <= 0f)
             {
-                state = State.Patrol;
+                state = State.Return;
                 guardAI.SetPatrolEnabled(true);
             }
 
             return;
         }
+
+        if (state == State.Return)
+        {
+            // Повертається до маршруту. Патруль прийнято, коли дійшов до точки й чекає.
+            if (guardAI.IsWaitingAtPoint)
+                state = State.Patrol;
+
+            return;
+        }
+    }
+
+    // Єдина точка реакції на шум (NoiseSystem викликає її для охоронців у радіусі шуму).
+    // Пріоритети: Chase і Search важливіші за шум; усе інше шум перебиває.
+    public void HearNoise(Vector2 position)
+    {
+        if (!GameManager.IsGameplayActive)
+            return;
+
+        if (state == State.Chase || state == State.Search)
+            return;
+
+        if (guardVision.IsPlayerDetected)
+            return;
+
+        // Патруль призупиняється лише при першій реакції.
+        // Повторний шум просто оновлює ціль і таймер.
+        if (state != State.Investigate)
+            guardAI.SetPatrolEnabled(false);
+
+        state = State.Investigate;
+        moveTimer = investigateTimeout;
+        targetPosition = position;
+
+        guardPatrol.SetNavigationSpeed(investigateSpeed);
+        guardPatrol.SetNavigationDestination(targetPosition);
+    }
+
+    private void BeginLook(float time)
+    {
+        state = State.Look;
+        lookTimer = time;
+        guardPatrol.StopNavigation();
     }
 
     private void ChasePlayer()
@@ -126,11 +209,33 @@ public class GuardChase : MonoBehaviour, IResettable
         guardPatrol.SetNavigationDestination(player.position);
     }
 
+    private void PlayDetectedSound()
+    {
+        if (GameAudio.Instance == null) return;
+        if (Time.time - lastDetectedSoundTime < soundCooldown) return;
+
+        lastDetectedSoundTime = Time.time;
+        GameAudio.Instance.PlayGuardDetected();
+    }
+
+    private void PlaySearchSound()
+    {
+        if (GameAudio.Instance == null) return;
+        if (Time.time - lastSearchSoundTime < soundCooldown) return;
+
+        lastSearchSoundTime = Time.time;
+        GameAudio.Instance.PlayGuardSearch();
+    }
+
     public void ResetState()
     {
         state = State.Patrol;
-        searchTarget = Vector2.zero;
+        targetPosition = Vector2.zero;
+        moveTimer = 0f;
         lookTimer = 0f;
+
+        lastDetectedSoundTime = -999f;
+        lastSearchSoundTime = -999f;
 
         guardAI.SetPatrolEnabled(true);
 

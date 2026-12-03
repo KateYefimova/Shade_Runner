@@ -18,7 +18,7 @@ public class GuardPatrol : MonoBehaviour, IResettable
 
     [Header("Debug")]
     [SerializeField] private bool debugLogs = true;
-    
+
     [Header("Steering")]
     [Tooltip("На скільки юнітів уперед по шляху цілиться AIPath. Менше = менше зрізає кути.")]
     [SerializeField] private float lookAheadDistance = 0.5f;
@@ -54,7 +54,7 @@ public class GuardPatrol : MonoBehaviour, IResettable
 
         // AIPath не повинен крутити transform (разом з ним крутився б колайдер)
         aiPath.enableRotation = false;
-        
+
         aiPath.slowWhenNotFacingTarget = false;
         // У 2D-грі нам не потрібна гравітація від AIPath
         aiPath.gravity = Vector3.zero;
@@ -62,6 +62,10 @@ public class GuardPatrol : MonoBehaviour, IResettable
 
     private void Update()
     {
+        // Пауза, перемога, поразка: AIPath не рухає охоронця, але шлях і ціль
+        // зберігаються, тож після продовження він іде далі без перерахунку.
+        aiPath.canMove = GameManager.IsGameplayActive;
+
         UpdateFacingDirection();
     }
 

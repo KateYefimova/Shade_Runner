@@ -1,5 +1,6 @@
 using UnityEngine;
 
+[RequireComponent(typeof(GuardAI))]
 public class GuardVision : MonoBehaviour, IResettable
 {
     [Header("Player Detection")]
@@ -9,6 +10,8 @@ public class GuardVision : MonoBehaviour, IResettable
     [Header("Vision Settings")]
     [SerializeField] private float viewDistance = 5f;
     [SerializeField] private float viewAngle = 90f;
+    [Tooltip("Скільки секунд guard вважає героя виявленим після того, як той зник із поля зору (проти мерехтіння на краю конуса).")]
+    [SerializeField] private float loseSightDelay = 0.3f;
 
     [Header("Alert")]
     [Tooltip("Скільки секунд у світлі до Game Over")]
@@ -23,6 +26,7 @@ public class GuardVision : MonoBehaviour, IResettable
     private PlayerStatus playerStatus;
     private bool playerDetected = false;
     private float alertTimeLeft;
+    private float lostSightTimer;
 
     public bool IsPlayerDetected => playerDetected;
     public Transform PlayerTarget => playerTarget;
@@ -64,18 +68,34 @@ public class GuardVision : MonoBehaviour, IResettable
 
     private void Update()
     {
+        // Пауза, перемога, поразка: виявлення, тривога й остання позиція заморожені.
+        if (!GameManager.IsGameplayActive)
+            return;
+
         if (playerTarget == null)
             return;
 
         if (playerStatus != null && (playerStatus.IsCaught || playerStatus.HasWon))
             return;
 
-        bool visible = CanSeePlayer();
-        SetDetection(visible);
+        bool seen = CanSeePlayer();
 
-        if (visible)
+        if (seen)
         {
+            lostSightTimer = loseSightDelay;
             LastSeenPosition = playerTarget.position;
+        }
+        else if (lostSightTimer > 0f)
+        {
+            lostSightTimer -= Time.deltaTime;
+        }
+
+        // Стан виявлення тримається ще loseSightDelay після втрати видимості.
+        // LastSeenPosition оновлюється лише при реальній видимості (прихований рух її не змінює).
+        SetDetection(seen || lostSightTimer > 0f);
+
+        if (seen)
+        {
             alertTimeLeft -= Time.deltaTime;
 
             if (alertTimeLeft <= 0f)
@@ -150,16 +170,12 @@ public class GuardVision : MonoBehaviour, IResettable
         Gizmos.DrawRay(transform.position, right * viewDistance);
         Gizmos.DrawRay(transform.position, facing * viewDistance);
     }
-    
+
     public void ResetState()
     {
-        // Відновлюємо таймер тривоги
         alertTimeLeft = timeToEscape;
-
-        // Скидаємо стан виявлення гравця
         playerDetected = false;
-
-        // Очищаємо останню відому позицію гравця
+        lostSightTimer = 0f;
         LastSeenPosition = Vector2.zero;
 
         Debug.Log("GuardVision: стан успішно скинуто.");
