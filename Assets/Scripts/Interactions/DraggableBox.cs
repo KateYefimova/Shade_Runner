@@ -67,7 +67,7 @@ public class DraggableBox : MonoBehaviour, IInteractable, IResettable
 
         rb.linearDamping = 0f;
         rb.interpolation = RigidbodyInterpolation2D.Interpolate;
-        Play(grabSound);
+        audioSource.PlayClip(grabSound);
     }
 
     public void Release()
@@ -76,7 +76,7 @@ public class DraggableBox : MonoBehaviour, IInteractable, IResettable
             return;
 
         Drop();
-        Play(releaseSound);
+        audioSource.PlayClip(releaseSound);
     }
 
     private void Drop()
@@ -125,12 +125,6 @@ public class DraggableBox : MonoBehaviour, IInteractable, IResettable
         transform.SetPositionAndRotation(
             new Vector3(startPosition.x, startPosition.y, transform.position.z),
             Quaternion.Euler(0f, 0f, startRotation));
-    }
-
-    private void Play(AudioClip clip)
-    {
-        if (clip != null)
-            audioSource.PlayOneShot(clip);
     }
 
     private void OnDisable()

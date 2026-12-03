@@ -2,27 +2,27 @@ using UnityEngine;
 
 public class CameraFollow : MonoBehaviour
 {
-    public Transform target; 
-    public float smoothSpeed = 5f; // Швидкість плавного слідування
-    public Vector3 offset = new Vector3(0f, 0f, -10f); // Зміщення 
+    [SerializeField] private Transform target;
+    [SerializeField] private float smoothSpeed = 5f;
+    [SerializeField] private Vector3 offset = new Vector3(0f, 0f, -10f);
 
-    [Header("Межі кімнати (Bounds)")]
-    public float minX;
-    public float maxX;
-    public float minY;
-    public float maxY;
+    [Header("РњРµР¶С– РєР°РјРµСЂРё")]
+    [SerializeField] private float minX;
+    [SerializeField] private float maxX;
+    [SerializeField] private float minY;
+    [SerializeField] private float maxY;
 
-    void LateUpdate()
+    private void LateUpdate()
     {
-        if (target == null) return;
+        if (target == null)
+            return;
 
-        Vector3 targetPosition = target.position + offset;
+        Vector3 wanted = target.position + offset;
+        Vector3 bounded = new Vector3(
+            Mathf.Clamp(wanted.x, minX, maxX),
+            Mathf.Clamp(wanted.y, minY, maxY),
+            offset.z);
 
-        float clampedX = Mathf.Clamp(targetPosition.x, minX, maxX);
-        float clampedY = Mathf.Clamp(targetPosition.y, minY, maxY);
-
-        Vector3 boundedPosition = new Vector3(clampedX, clampedY, offset.z);
-
-        transform.position = Vector3.Lerp(transform.position, boundedPosition, smoothSpeed * Time.deltaTime);
+        transform.position = Vector3.Lerp(transform.position, bounded, smoothSpeed * Time.deltaTime);
     }
 }

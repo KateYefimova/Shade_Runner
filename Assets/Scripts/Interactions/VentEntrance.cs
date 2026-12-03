@@ -26,13 +26,7 @@ public class VentEntrance : MonoBehaviour, IInteractable
     public void Interact(PlayerInteraction player)
     {
         player.CrawlTo(exit.transform.position, crawlTime);
-        exit.PlayCrawl();
-        PlayCrawl();
-    }
-
-    private void PlayCrawl()
-    {
-        if (crawlSound != null)
-            audioSource.PlayOneShot(crawlSound);
+        audioSource.PlayClip(crawlSound);
+        exit.audioSource.PlayClip(crawlSound);
     }
 }

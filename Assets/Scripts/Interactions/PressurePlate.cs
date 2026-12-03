@@ -1,8 +1,7 @@
 using UnityEngine;
 
-public class PressurePlate : MonoBehaviour, IResettable, IDoorController
+public class PressurePlate : DoorController, IResettable
 {
-    [SerializeField] private DoorInteractable[] controlledDoors;
     [SerializeField] private float radius = 0.6f;
 
     [SerializeField] private SpriteRenderer plateRenderer;
@@ -14,20 +13,19 @@ public class PressurePlate : MonoBehaviour, IResettable, IDoorController
     [SerializeField] private AudioClip releaseSound;
 
     private readonly Collider2D[] hits = new Collider2D[8];
+    private ContactFilter2D filter;
     private AudioSource audioSource;
     private bool pressed;
 
-    public string Requirement => "потрібен вантаж на плиті";
+    public override string Requirement => "потрібен вантаж на плиті";
 
-    private void Awake()
+    protected override void Awake()
     {
+        base.Awake();
         audioSource = SfxSource.Create(gameObject);
+        filter = new ContactFilter2D().NoFilter();
         if (plateRenderer == null)
             plateRenderer = GetComponent<SpriteRenderer>();
-
-        foreach (DoorInteractable door in controlledDoors)
-            door.AddController(this, false);
-
         UpdateSprite();
     }
 
@@ -38,20 +36,15 @@ public class PressurePlate : MonoBehaviour, IResettable, IDoorController
             return;
 
         pressed = hasBox;
-        foreach (DoorInteractable door in controlledDoors)
-            door.SetControllerActive(this, pressed);
-
-        AudioClip clip = pressed ? pressSound : releaseSound;
-        if (clip != null)
-            audioSource.PlayOneShot(clip);
-
+        SetDoorsActive(pressed);
+        audioSource.PlayClip(pressed ? pressSound : releaseSound);
         UpdateSprite();
     }
 
     // плиту тисне тільки ящик, гравець сам її не втримає
     private bool HasBox()
     {
-        int count = Physics2D.OverlapCircle(transform.position, radius, new ContactFilter2D().NoFilter(), hits);
+        int count = Physics2D.OverlapCircle(transform.position, radius, filter, hits);
         for (int i = 0; i < count; i++)
         {
             DraggableBox box = hits[i].GetComponentInParent<DraggableBox>();
@@ -73,8 +66,9 @@ public class PressurePlate : MonoBehaviour, IResettable, IDoorController
             plateRenderer.sprite = pressed ? downSprite : upSprite;
     }
 
-    private void OnDrawGizmosSelected()
+    protected override void OnDrawGizmosSelected()
     {
+        base.OnDrawGizmosSelected();
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireSphere(transform.position, radius);
     }
