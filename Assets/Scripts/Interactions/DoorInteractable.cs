@@ -9,12 +9,28 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     [SerializeField] private bool startsOpen = false;
     [SerializeField] private KeycardPickup requiredCard;
 
+    [Header("Guards")]
+    [Tooltip("Охоронці самі відчиняють ці двері, коли йдуть крізь них (завдання №20). " +
+             "Двері з терміналами чи карткою охоронці не відчиняють.")]
+    [SerializeField] private bool guardsCanOpen = false;
+
     [Header("Sounds")]
     [SerializeField] private AudioClip openSound;
     [SerializeField] private AudioClip closeSound;
     [SerializeField] private AudioClip lockedSound;
 
+    private static readonly List<DoorInteractable> allDoors = new List<DoorInteractable>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        allDoors.Clear();
+    }
+
+    public static IReadOnlyList<DoorInteractable> All => allDoors;
+
     private Rigidbody2D rb;
+    private Collider2D doorCollider;
     private AudioSource audioSource;
     private float closedAngle;
     private bool isOpen;
@@ -25,6 +41,22 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     private readonly HashSet<IDoorController> activeAtStart = new HashSet<IDoorController>();
 
     public Transform HintAnchor => transform;
+
+    public bool IsOpen => isOpen;
+
+    // Двері дійшли до цільового положення (повністю відчинені або зачинені)
+    public bool IsSettled => rb != null && Mathf.Abs(Mathf.DeltaAngle(rb.rotation, TargetAngle)) < 1f;
+
+    // Охоронець може відчинити: двері позначені й не залежать від терміналів чи картки
+    public bool CanGuardOpen => guardsCanOpen && !IsControlled && requiredCard == null;
+
+    // Найближча до точки from точка стулки (положення дверей змінюється під час відчинення)
+    public Vector2 ClosestPoint(Vector2 from)
+    {
+        return doorCollider != null
+            ? doorCollider.ClosestPoint(from)
+            : (Vector2)transform.position;
+    }
     private bool IsControlled => controllers.Count > 0;
     private bool NeedsCard => requiredCard != null && !requiredCard.IsCollected;
 
@@ -33,11 +65,23 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        doorCollider = GetComponentInChildren<Collider2D>();
         audioSource = SfxSource.Create(gameObject);
         closedAngle = rb.rotation;
         swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
+    }
+
+    private void OnEnable()
+    {
+        if (!allDoors.Contains(this))
+            allDoors.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        allDoors.Remove(this);
     }
 
     public bool CanInteract(PlayerInteraction player) => true;

@@ -19,6 +19,7 @@ GameObject:
   - component: {fileID: 6295232318884831262}
   - component: {fileID: -4643913126408378147}
   - component: {fileID: 3657379257583949898}
+  - component: {fileID: 15868975446987690}
   m_Layer: 7
   m_Name: guard 1
   m_TagString: Untagged
@@ -161,6 +162,7 @@ MonoBehaviour:
   playerTarget: {fileID: 0}
   viewDistance: 5
   viewAngle: 60
+  loseSightDelay: 0.3
   timeToEscape: 5
   recoverSpeed: 1
   obstacleLayer:
@@ -179,9 +181,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardChase
   chaseSpeed: 3
-  catchDistance: 0.6
+  catchDistance: 1
   searchSpeed: 2.5
+  searchTimeout: 8
   lookTime: 2
+  investigateSpeed: 2.5
+  investigateTimeout: 8
+  investigateLookTime: 1.5
+  stunnedTint: {r: 0.55, g: 0.65, b: 1, a: 1}
+  stunHintColor: {r: 0.45, g: 1, b: 0.55, a: 1}
+  stunHintSize: 1.4
+  soundCooldown: 1
 --- !u!114 &5914954931527536537
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -267,6 +277,7 @@ MonoBehaviour:
   route: {fileID: 0}
   startIndex: 0
   waitTime: 2
+  pointTimeout: 15
   maxPointDistanceToGraph: 0.4
   patrolSpeed: 2
   debugLogs: 1
@@ -319,6 +330,23 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardDebug
   jumpThreshold: 0.5
+--- !u!114 &15868975446987690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1367853949582478680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b20c121d500eb0643b73d98bb7112b0d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GuardDoorOpener
+  openDistance: 2
+  minForwardDot: 0.2
+  graphUpdateDelay: 0.4
+  maxOpenTime: 4
+  debugLogs: 1
 --- !u!1 &1590606021634927707
 GameObject:
   m_ObjectHideFlags: 0
@@ -422,13 +450,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 720619dcb8a3f1f4a9b022ec095c43d8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GuardVisionConeVisual
-  vision: {fileID: 7897871931539250437}
+  vision: {fileID: 0}
   guardAI: {fileID: 0}
   segments: 40
   clipByObstacles: 1
   sortingLayerName: Default
   sortingOrder: 5
-  patrolColor: {r: 1, g: 0.8, b: 0.1, a: 0.03137255}
+  patrolColor: {r: 0.97735846, g: 0.92099124, b: 0.123552844, a: 0.05882353}
   detectedColor: {r: 1, g: 0.05, b: 0.05, a: 0.5}
   blinkSpeed: 8
   blinkSpeedUp: 3

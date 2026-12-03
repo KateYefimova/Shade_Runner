@@ -33,6 +33,13 @@ public class GuardPatrol : MonoBehaviour, IResettable
 
     public Vector2 FacingDirection { get; private set; } = Vector2.right;
 
+    // Охоронець зараз кудись іде (навігація не зупинена)
+    public bool IsNavigating => !aiPath.isStopped;
+
+    // Ставить GuardDoorOpener, поки охоронець відчиняє двері: кінець часткового шляху
+    // перед зачиненими дверима ще не означає «дійшов до цілі».
+    public bool WaitingForDoor { get; set; }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
@@ -137,6 +144,10 @@ public class GuardPatrol : MonoBehaviour, IResettable
         // Частковий шлях (ціль недосяжна): дійшли до кінця того, що є
         if (aiPath.reachedEndOfPath)
         {
+            // Двері перед охоронцем відчиняються: чекаємо, шлях ще оновиться
+            if (WaitingForDoor)
+                return false;
+
             if (debugLogs)
                 Debug.LogWarning(
                     "GuardPatrol: кінець ЧАСТКОВОГО шляху (ціль недосяжна).",
@@ -145,6 +156,13 @@ public class GuardPatrol : MonoBehaviour, IResettable
         }
 
         return false;
+    }
+
+    // Перерахувати шлях до поточної цілі (наприклад, після відчинення дверей)
+    public void ForceRepath()
+    {
+        if (!aiPath.isStopped)
+            aiPath.SearchPath();
     }
 
     public bool IsPathPending()
@@ -167,6 +185,7 @@ public class GuardPatrol : MonoBehaviour, IResettable
 
     public void ResetState()
     {
+        WaitingForDoor = false;
         StopNavigation();
 
         aiPath.Teleport(initialPosition, true);
