@@ -27,7 +27,9 @@ public class GuardVision : MonoBehaviour, IResettable
     private bool playerDetected = false;
     private float alertTimeLeft;
     private float lostSightTimer;
+    private bool detectionEnabled = true;
 
+    public bool DetectionEnabled => detectionEnabled;
     public bool IsPlayerDetected => playerDetected;
     public Transform PlayerTarget => playerTarget;
     public Vector2 LastSeenPosition { get; private set; }
@@ -78,6 +80,15 @@ public class GuardVision : MonoBehaviour, IResettable
         if (playerStatus != null && (playerStatus.IsCaught || playerStatus.HasWon))
             return;
 
+        // Оглушений охоронець нікого не бачить: тривога лише спадає.
+        if (!detectionEnabled)
+        {
+            alertTimeLeft = Mathf.Min(
+                timeToEscape,
+                alertTimeLeft + recoverSpeed * Time.deltaTime);
+            return;
+        }
+
         bool seen = CanSeePlayer();
 
         if (seen)
@@ -113,6 +124,18 @@ public class GuardVision : MonoBehaviour, IResettable
             alertTimeLeft = Mathf.Min(
                 timeToEscape,
                 alertTimeLeft + recoverSpeed * Time.deltaTime);
+        }
+    }
+
+    // false: виявлення вимкнене (оглушення). Стан виявлення скидається одразу.
+    public void SetDetectionEnabled(bool value)
+    {
+        detectionEnabled = value;
+
+        if (!value)
+        {
+            playerDetected = false;
+            lostSightTimer = 0f;
         }
     }
 
@@ -176,6 +199,7 @@ public class GuardVision : MonoBehaviour, IResettable
         alertTimeLeft = timeToEscape;
         playerDetected = false;
         lostSightTimer = 0f;
+        detectionEnabled = true;
         LastSeenPosition = Vector2.zero;
 
         Debug.Log("GuardVision: стан успішно скинуто.");

@@ -13,14 +13,15 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         Search,       // пошук героя в останній відомій позиції
         Investigate,  // перевірка місця шуму (шумна поверхня, приманка)
         Look,         // огляд місця після Search / Investigate
-        Return        // повернення до маршруту
+        Return,       // повернення до маршруту
+        Stunned       // оглушений героєм: не рухається, не бачить, не вбиває дотиком
     }
 
     [Header("Chase Settings")]
     [SerializeField] private float chaseSpeed = 3f;
     [Tooltip("Дотик: якщо гравець ближче за цю відстань (центр до центра), гра закінчується " +
-             "в будь-якому стані охоронця, навіть коли гравець у тіні.")]
-    [SerializeField] private float catchDistance = 1f;
+             "в будь-якому стані охоронця (крім оглушення), навіть коли гравець у тіні.")]
+    [SerializeField] private float catchDistance = 0.6f;
 
     [Header("Search Settings")]
     [SerializeField] private float searchSpeed = 2.5f;
@@ -35,11 +36,17 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
     [Tooltip("Скільки охоронець оглядає місце шуму.")]
     [SerializeField] private float investigateLookTime = 1.5f;
 
+    [Header("Stun")]
+    [Tooltip("Колір спрайта охоронця під час оглушення.")]
+    [SerializeField] private Color stunnedTint = new Color(0.55f, 0.65f, 1f, 1f);
+
     [Header("Audio")]
     [Tooltip("Мінімальний інтервал між однаковими звуками охоронця (сек).")]
     [SerializeField] private float soundCooldown = 1f;
 
     private Rigidbody2D rb;
+    private SpriteRenderer bodySprite;
+    private Color normalColor = Color.white;
 
     private GuardPatrol guardPatrol;
     private GuardAI guardAI;
@@ -52,9 +59,21 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
     // INoiseListener
     public Vector2 Position => rb != null ? rb.position : (Vector2)transform.position;
 
+    // Для системи оглушення героя
+    public bool IsStunned => state == State.Stunned;
+    public Vector2 FacingDirection => guardAI.FacingDirection;
+    public LayerMask ObstacleLayer => guardVision.ObstacleLayer;
+
+    // Оглушити можна лише непомітно: охоронець не в погоні й не бачить героя.
+    public bool CanBeStunned =>
+        state != State.Stunned &&
+        state != State.Chase &&
+        !guardVision.IsPlayerDetected;
+
     private Vector2 targetPosition;
     private float moveTimer;
     private float lookTimer;
+    private float stunTimer;
 
     private float lastDetectedSoundTime = -999f;
     private float lastSearchSoundTime = -999f;
@@ -66,6 +85,10 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         guardPatrol = GetComponent<GuardPatrol>();
         guardAI = GetComponent<GuardAI>();
         guardVision = GetComponent<GuardVision>();
+
+        bodySprite = GetComponentInChildren<SpriteRenderer>();
+        if (bodySprite != null)
+            normalColor = bodySprite.color;
     }
 
     private void OnEnable()
@@ -83,6 +106,17 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         // Пауза, перемога, поразка: жодних переходів станів, звуків і нових цілей.
         if (!GameManager.IsGameplayActive)
             return;
+
+        // Оглушення: стоїть, не бачить, не вбиває дотиком, потім повертається до маршруту.
+        if (state == State.Stunned)
+        {
+            stunTimer -= Time.fixedDeltaTime;
+
+            if (stunTimer <= 0f)
+                EndStun();
+
+            return;
+        }
 
         // Дотик убиває миттєво в будь-якому стані й не залежить від світла чи тіні.
         if (TryCatchOnContact())
@@ -160,14 +194,47 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         }
     }
 
+    // Оглушення героєм (додаткове завдання №17). Повертає true, якщо охоронця оглушено.
+    public bool TryStun(float duration)
+    {
+        if (!GameManager.IsGameplayActive || !CanBeStunned)
+            return false;
+
+        state = State.Stunned;
+        stunTimer = Mathf.Max(0.1f, duration);
+
+        guardAI.SetPatrolEnabled(false);
+        guardPatrol.StopNavigation();
+        guardVision.SetDetectionEnabled(false);
+
+        ApplyStunVisual(true);
+        return true;
+    }
+
+    private void EndStun()
+    {
+        guardVision.SetDetectionEnabled(true);
+        ApplyStunVisual(false);
+
+        // Відновлює поведінку: назад до маршруту з тієї ж точки
+        state = State.Return;
+        guardAI.SetPatrolEnabled(true);
+    }
+
+    private void ApplyStunVisual(bool stunned)
+    {
+        if (bodySprite != null)
+            bodySprite.color = stunned ? stunnedTint : normalColor;
+    }
+
     // Єдина точка реакції на шум (NoiseSystem викликає її для охоронців у радіусі шуму).
-    // Пріоритети: Chase і Search важливіші за шум; усе інше шум перебиває.
+    // Пріоритети: Stunned, Chase і Search важливіші за шум; усе інше шум перебиває.
     public void HearNoise(Vector2 position)
     {
         if (!GameManager.IsGameplayActive)
             return;
 
-        if (state == State.Chase || state == State.Search)
+        if (state == State.Stunned || state == State.Chase || state == State.Search)
             return;
 
         if (guardVision.IsPlayerDetected)
@@ -248,9 +315,13 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         targetPosition = Vector2.zero;
         moveTimer = 0f;
         lookTimer = 0f;
+        stunTimer = 0f;
 
         lastDetectedSoundTime = -999f;
         lastSearchSoundTime = -999f;
+
+        guardVision.SetDetectionEnabled(true);
+        ApplyStunVisual(false);
 
         guardAI.SetPatrolEnabled(true);
 
