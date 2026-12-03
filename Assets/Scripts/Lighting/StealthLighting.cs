@@ -107,6 +107,7 @@ public class StealthLighting : MonoBehaviour
             StealthLight light = CreateLight("Flashlight", vision.transform);
             light.Configure(StealthLightKind.Flashlight, vision.ViewDistance, vision.ViewAngle, flashlightColor, flashlightIntensity);
             light.gameObject.AddComponent<GuardFlashlight>().Init(ai);
+            if (vision.GetComponentInChildren<GuardVisionConeVisual>() != null) light.SetVisible(false);
         }
     }
 

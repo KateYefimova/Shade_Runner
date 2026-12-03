@@ -28,6 +28,7 @@ public class StealthLight : MonoBehaviour
     private bool powered = true;
     private bool cycleOn = true;
     private bool flickering;
+    private bool visible = true;
     private bool alertTarget;
     private float alert;
     private float baseRotation;
@@ -55,6 +56,12 @@ public class StealthLight : MonoBehaviour
         alertTarget = value && kind == StealthLightKind.SecurityLamp;
     }
 
+    public void SetVisible(bool value)
+    {
+        visible = value;
+        UpdateLight();
+    }
+
     public void SetFlicker(bool value)
     {
         flickering = value;
@@ -65,7 +72,7 @@ public class StealthLight : MonoBehaviour
     {
         if (light2D == null) return;
 
-        light2D.enabled = powered && (cycleOn || flickering);
+        light2D.enabled = visible && powered && (cycleOn || flickering);
         if (!flickering) light2D.intensity = intensity;
     }
 

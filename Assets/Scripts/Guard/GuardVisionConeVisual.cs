@@ -11,6 +11,8 @@ public class GuardVisionConeVisual : MonoBehaviour
     [Header("Cone")]
     [SerializeField, Range(10, 100)] private int segments = 40;
     [SerializeField] private bool clipByObstacles = true;
+    [SerializeField, Range(0f, 1f)] private float distanceFade = 1f;
+    [SerializeField, Range(0f, 0.5f)] private float edgeSoftness = 0.2f;
 
     [Header("Sorting (якщо конуса не видно - збільшіть Order)")]
     [SerializeField] private string sortingLayerName = "Default";
@@ -147,7 +149,14 @@ public class GuardVisionConeVisual : MonoBehaviour
             Vector3 pointWorld = originWorld + (Vector3)(dir * distance);
 
             vertices[i + 1] = transform.InverseTransformPoint(pointWorld);
-            colors[i + 1] = color;
+
+            float side = edgeSoftness > 0f
+                ? Mathf.Clamp01(Mathf.Min(i, segments - i) / (segments * edgeSoftness))
+                : 1f;
+            float far = 1f - distanceFade * Mathf.Clamp01(distance / vision.ViewDistance);
+            Color edge = color;
+            edge.a *= far * side;
+            colors[i + 1] = edge;
         }
 
         coneMesh.vertices = vertices;
