@@ -20,7 +20,7 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
     [SerializeField] private float chaseSpeed = 3f;
     [Tooltip("Дотик: якщо гравець ближче за цю відстань (центр до центра), гра закінчується " +
              "в будь-якому стані охоронця, навіть коли гравець у тіні.")]
-    [SerializeField] private float catchDistance = 0.6f;
+    [SerializeField] private float catchDistance = 1f;
 
     [Header("Search Settings")]
     [SerializeField] private float searchSpeed = 2.5f;
