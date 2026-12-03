@@ -258,9 +258,14 @@ public class GameManager : MonoBehaviour
         }
 
         bool exposed = false;
+        bool inShadow = false;
         foreach (IExposureSource exposure in exposureSources)
-            if (!(exposure is Object obj && obj == null) && exposure.IsExposed) exposed = true;
-        Model.SetExposed(exposed);
+        {
+            if (exposure is Object obj && obj == null) continue;
+            if (exposure.IsExposed) exposed = true;
+            if (exposure.IsInShadow) inShadow = true;
+        }
+        Model.SetExposure(exposed, inShadow && !exposed);
 
         foreach (IStaminaSource stamina in staminaSources)
         {

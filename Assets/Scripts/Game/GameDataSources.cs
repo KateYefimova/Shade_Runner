@@ -14,6 +14,7 @@ public interface IInteractionHintSource
 public interface IExposureSource
 {
     bool IsExposed { get; }
+    bool IsInShadow { get; }
 }
 
 public interface IStaminaSource

@@ -4,8 +4,11 @@ using UnityEngine.SceneManagement;
 
 public class StealthLighting : MonoBehaviour
 {
-    [SerializeField] private float ambientIntensity = 0.22f;
-    [SerializeField] private Color ambientColor = new Color(0.45f, 0.55f, 0.85f);
+    [SerializeField] private float ambientIntensity = 0.6f;
+    [SerializeField] private Color ambientColor = Color.white;
+    [SerializeField] private Color shadowZoneColor = new Color(0f, 0f, 0.02f, 0.45f);
+    [SerializeField] private int shadowZoneOrder = 5;
+    [SerializeField] private float shadowFeather = 1.2f;
 
     [SerializeField] private Color flashlightColor = new Color(1f, 0.88f, 0.55f);
     [SerializeField] private float flashlightIntensity = 1.3f;
@@ -25,6 +28,62 @@ public class StealthLighting : MonoBehaviour
         DimGlobalLights();
         AddGuardFlashlights();
         AddBlockerShadows();
+        DarkenShadowZones();
+    }
+
+    private void DarkenShadowZones()
+    {
+        Shader shader = Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default");
+        Material unlit = shader != null ? new Material(shader) : null;
+        Sprite soft = SoftSprite(shadowFeather);
+
+        foreach (ShadowZone zone in FindObjectsByType<ShadowZone>(FindObjectsSortMode.None))
+        {
+            BoxCollider2D area = zone.GetComponent<BoxCollider2D>();
+            if (area == null) continue;
+
+            foreach (SpriteRenderer old in zone.GetComponentsInChildren<SpriteRenderer>())
+                old.enabled = false;
+
+            Transform parent = zone.transform;
+            var go = new GameObject("SoftShadow");
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(area.bounds.center, Quaternion.identity);
+            go.transform.localScale = new Vector3(
+                1f / Mathf.Max(0.0001f, Mathf.Abs(parent.lossyScale.x)),
+                1f / Mathf.Max(0.0001f, Mathf.Abs(parent.lossyScale.y)),
+                1f);
+
+            SpriteRenderer visual = go.AddComponent<SpriteRenderer>();
+            visual.sprite = soft;
+            visual.drawMode = SpriteDrawMode.Sliced;
+            visual.size = (Vector2)area.bounds.size + Vector2.one * shadowFeather;
+            if (unlit != null) visual.sharedMaterial = unlit;
+            visual.color = shadowZoneColor;
+            visual.sortingOrder = shadowZoneOrder;
+        }
+    }
+
+    private static Sprite SoftSprite(float feather)
+    {
+        const int border = 32;
+        const int size = border * 2 + 2;
+        var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var pixels = new Color[size * size];
+
+        for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float edge = Mathf.Min(Mathf.Min(x + 0.5f, size - x - 0.5f), Mathf.Min(y + 0.5f, size - y - 0.5f));
+                float alpha = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(edge / border));
+                pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+            }
+
+        texture.SetPixels(pixels);
+        texture.Apply();
+        float pixelsPerUnit = border / Mathf.Max(0.05f, feather);
+        return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), pixelsPerUnit, 0,
+            SpriteMeshType.FullRect, new Vector4(border, border, border, border));
     }
 
     private void DimGlobalLights()

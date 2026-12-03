@@ -15,6 +15,7 @@ public class GameSessionModel
     public int PathHintsUsed { get; private set; }
     public bool PathHintActive { get; private set; }
     public bool IsExposed { get; private set; }
+    public bool IsInShadow { get; private set; }
     public float Stamina { get; private set; } = 1f;
     public bool StaminaExhausted { get; private set; }
     public AttemptResult LastResult { get; private set; }
@@ -26,7 +27,7 @@ public class GameSessionModel
     public event Action<float> AlarmChanged;
     public event Action<string> HintChanged;
     public event Action<bool> PathHintChanged;
-    public event Action<bool> ExposureChanged;
+    public event Action ExposureChanged;
     public event Action StaminaChanged;
     public event Action AttemptStarted;
 
@@ -83,12 +84,13 @@ public class GameSessionModel
         StaminaChanged?.Invoke();
     }
 
-    public void SetExposed(bool exposed)
+    public void SetExposure(bool exposed, bool inShadow)
     {
-        if (IsExposed == exposed) return;
+        if (IsExposed == exposed && IsInShadow == inShadow) return;
 
         IsExposed = exposed;
-        ExposureChanged?.Invoke(exposed);
+        IsInShadow = inShadow;
+        ExposureChanged?.Invoke();
     }
 
     public void SetResult(AttemptResult result)
@@ -99,7 +101,7 @@ public class GameSessionModel
     public void ResetForNewAttempt()
     {
         SetPathHint(false);
-        SetExposed(false);
+        SetExposure(false, false);
         SetStamina(1f, false);
         SetAlarm(0f);
         SetHint(string.Empty);
