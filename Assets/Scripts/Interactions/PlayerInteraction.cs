@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -5,7 +6,6 @@ using UnityEngine.InputSystem;
 public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
 {
     private const string InteractKeyLabel = "[E] ";
-    private const float LineOfSightSkin = 0.05f;
 
     [Header("Interaction")]
     [SerializeField] private float interactionDistance = 1.5f;
@@ -19,23 +19,19 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
     private Rigidbody2D playerRb;
     private PlayerMovement movement;
     private PlayerStatus status;
+    private Renderer[] renderers;
+    private Collider2D[] colliders;
+    private InteractionScanner scanner;
+    private TargetHighlighter highlighter;
+
+    private IInteractable currentTarget;
     private DraggableBox heldBox;
     private HidingSpot hidingSpot;
     private Vector2 positionBeforeHiding;
-    private Renderer[] renderers;
-    private Collider2D[] colliders;
-
-    private readonly Collider2D[] hitBuffer = new Collider2D[16];
-    private readonly RaycastHit2D[] losBuffer = new RaycastHit2D[8];
-    private ContactFilter2D interactFilter;
-    private ContactFilter2D blockFilter;
-
-    private IInteractable currentTarget;
-    private SpriteRenderer highlighted;
-    private Color originalColor;
+    private Coroutine crawl;
 
     public bool IsHoldingBox => heldBox != null;
-    public bool IsHiding => hidingSpot != null;
+    public bool IsCrawling => crawl != null;
 
     public string CurrentHint
     {
@@ -74,13 +70,8 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         if (blockingLayers.value == 0)
             blockingLayers = LayerMask.GetMask("rooms");
 
-        interactFilter = new ContactFilter2D();
-        interactFilter.SetLayerMask(interactableLayers);
-        interactFilter.useTriggers = true;
-
-        blockFilter = new ContactFilter2D();
-        blockFilter.SetLayerMask(blockingLayers);
-        blockFilter.useTriggers = false;
+        scanner = new InteractionScanner(playerRb, interactableLayers, blockingLayers);
+        highlighter = new TargetHighlighter(highlightColor);
     }
 
     private void Update()
@@ -88,8 +79,7 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         if (heldBox != null && !heldBox.IsGrabbed)
             ReleaseHeld();
 
-        bool ePressed = Keyboard.current != null &&
-                        Keyboard.current.eKey.wasPressedThisFrame;
+        bool ePressed = Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame;
 
         if (hidingSpot != null)
         {
@@ -98,24 +88,16 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
             return;
         }
 
-        if (!movement.InputEnabled)
+        if (!movement.InputEnabled || heldBox != null)
         {
-            currentTarget = null;
-            ClearHighlight();
-            return;
-        }
-
-        if (heldBox != null)
-        {
-            currentTarget = null;
-            ClearHighlight();
-            if (ePressed)
+            ClearTarget();
+            if (ePressed && heldBox != null)
                 ReleaseHeld();
             return;
         }
 
-        FindNearestTarget();
-        UpdateHighlight();
+        currentTarget = scanner.FindNearest(this, interactionDistance);
+        highlighter.Highlight(currentTarget);
 
         if (ePressed && currentTarget != null)
             currentTarget.Interact(this);
@@ -148,14 +130,8 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
 
         hidingSpot = spot;
         positionBeforeHiding = playerRb.position;
-        currentTarget = null;
-        ClearHighlight();
-
-        movement.ResetMotion();
-        movement.InputEnabled = false;
-        SetBodyVisible(false);
+        SetConcealed(true);
         MoveTo(spot.transform.position);
-        status.SetHidden(true);
         spot.SetOccupied(true, true);
     }
 
@@ -165,11 +141,53 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
             return;
 
         MoveTo(positionBeforeHiding);
-        SetBodyVisible(true);
-        movement.InputEnabled = true;
-        status.SetHidden(false);
+        SetConcealed(false);
         hidingSpot.SetOccupied(false, playSound);
         hidingSpot = null;
+    }
+
+    public void CrawlTo(Vector2 exit, float duration)
+    {
+        if (crawl != null || hidingSpot != null || heldBox != null)
+            return;
+
+        crawl = StartCoroutine(Crawl(exit, duration));
+    }
+
+    private IEnumerator Crawl(Vector2 exit, float duration)
+    {
+        SetConcealed(true);
+        yield return new WaitForSeconds(duration);
+        MoveTo(exit);
+        StopCrawl();
+    }
+
+    public void StopCrawl()
+    {
+        if (crawl == null)
+            return;
+
+        StopCoroutine(crawl);
+        crawl = null;
+        SetConcealed(false);
+    }
+
+    // у схованці й вентиляції гравця не видно, він не керується і не зіштовхується
+    private void SetConcealed(bool concealed)
+    {
+        if (concealed)
+        {
+            ClearTarget();
+            movement.ResetMotion();
+        }
+
+        movement.InputEnabled = !concealed;
+        status.SetHidden(concealed);
+
+        foreach (Renderer r in renderers)
+            r.enabled = !concealed;
+        foreach (Collider2D c in colliders)
+            c.enabled = !concealed;
     }
 
     private void MoveTo(Vector2 position)
@@ -179,105 +197,18 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         transform.position = new Vector3(position.x, position.y, transform.position.z);
     }
 
-    private void SetBodyVisible(bool visible)
-    {
-        foreach (Renderer r in renderers)
-            r.enabled = visible;
-        foreach (Collider2D c in colliders)
-            c.enabled = visible;
-    }
-
-    private void FindNearestTarget()
+    private void ClearTarget()
     {
         currentTarget = null;
-
-        int count = Physics2D.OverlapCircle(
-            transform.position, interactionDistance, interactFilter, hitBuffer);
-
-        float minDistance = float.MaxValue;
-        Vector2 pos = transform.position;
-
-        for (int i = 0; i < count; i++)
-        {
-            Collider2D col = hitBuffer[i];
-            IInteractable interactable = col.GetComponentInParent<IInteractable>();
-
-            if (interactable == null || !interactable.CanInteract(this))
-                continue;
-
-            Vector2 closest = col.ClosestPoint(pos);
-            float distance = Vector2.Distance(pos, closest);
-
-            if (distance >= minDistance)
-                continue;
-
-            if (!HasLineOfSight(pos, col, closest, interactable))
-                continue;
-
-            minDistance = distance;
-            currentTarget = interactable;
-        }
-    }
-
-    private bool HasLineOfSight(Vector2 from, Collider2D col, Vector2 closest, IInteractable target)
-    {
-        return IsPathClear(from, closest, target) ||
-               IsPathClear(from, col.bounds.center, target);
-    }
-
-    private bool IsPathClear(Vector2 from, Vector2 to, IInteractable target)
-    {
-        Vector2 delta = to - from;
-        float length = delta.magnitude - LineOfSightSkin;
-        if (length <= 0f)
-            return true;
-
-        int hits = Physics2D.Raycast(from, delta.normalized, blockFilter, losBuffer, length);
-        for (int i = 0; i < hits; i++)
-        {
-            Collider2D hit = losBuffer[i].collider;
-            if (hit.attachedRigidbody == playerRb)
-                continue;
-            if (hit.GetComponentInParent<IInteractable>() == target)
-                continue;
-            return false;
-        }
-        return true;
-    }
-
-    private void UpdateHighlight()
-    {
-        SpriteRenderer sr = currentTarget != null
-            ? currentTarget.HintAnchor.GetComponentInChildren<SpriteRenderer>()
-            : null;
-
-        if (sr == highlighted)
-            return;
-
-        ClearHighlight();
-
-        if (sr != null)
-        {
-            highlighted = sr;
-            originalColor = sr.color;
-            sr.color = highlightColor;
-        }
-    }
-
-    private void ClearHighlight()
-    {
-        if (highlighted != null)
-            highlighted.color = originalColor;
-
-        highlighted = null;
+        highlighter?.Clear();
     }
 
     private void OnDisable()
     {
-        currentTarget = null;
-        ClearHighlight();
+        ClearTarget();
         ReleaseHeld();
         LeaveHiding(false);
+        StopCrawl();
     }
 
     private void OnDrawGizmosSelected()

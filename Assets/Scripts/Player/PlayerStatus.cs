@@ -91,6 +91,7 @@ public class PlayerStatus : MonoBehaviour, IResettable
         {
             interaction.ReleaseHeld();
             interaction.LeaveHiding(false);
+            interaction.StopCrawl();
         }
 
         transform.SetPositionAndRotation(respawnPosition, startRotation);

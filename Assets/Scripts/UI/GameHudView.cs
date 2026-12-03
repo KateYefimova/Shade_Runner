@@ -63,6 +63,7 @@ public class GameHudView : MonoBehaviour
         hintDefaultPosition = hintRect.anchoredPosition;
         worldCamera = Camera.main;
         BuildExtras();
+        ApplyTheme();
 
         Bind(pauseButton, () => PauseClicked?.Invoke());
         Bind(resumeButton, () => ResumeClicked?.Invoke());
@@ -92,11 +93,26 @@ public class GameHudView : MonoBehaviour
         vignette.SetAlarm(value);
     }
 
-    public void SetExposed(bool exposed)
+    public void SetExposure(bool exposed, bool inShadow)
     {
-        exposureText.text = exposed ? "НА СВІТЛІ" : "В ТІНІ";
-        exposureText.color = exposed ? new Color(1f, 0.75f, 0.3f) : new Color(0.6f, 0.68f, 0.9f);
-        exposureChip.color = exposed ? new Color(0.35f, 0.2f, 0.02f, 0.9f) : new Color(0.04f, 0.03f, 0.09f, 0.75f);
+        if (exposed)
+        {
+            exposureText.text = "НЕБЕЗПЕКА";
+            exposureText.color = UiTheme.Background;
+            exposureChip.color = UiTheme.Danger;
+        }
+        else if (inShadow)
+        {
+            exposureText.text = "В ТІНІ";
+            exposureText.color = new Color(0.62f, 0.68f, 0.95f);
+            exposureChip.color = new Color(0.02f, 0.02f, 0.05f, 0.9f);
+        }
+        else
+        {
+            exposureText.text = "ПОМІТНИЙ";
+            exposureText.color = UiTheme.Cream;
+            exposureChip.color = UiTheme.Card;
+        }
     }
 
     public void SetStamina(float value, bool exhausted)
@@ -237,6 +253,7 @@ public class GameHudView : MonoBehaviour
         UpdateStaminaVisibility();
         vignette.SetVisible(state == GameState.Playing);
         introLabel.SetActive(state == GameState.Intro);
+        alarmBar.gameObject.SetActive(state != GameState.Intro);
         defeatReasonText.text = defeatReason;
 
         focusTarget = state switch
@@ -249,6 +266,20 @@ public class GameHudView : MonoBehaviour
 
         if (focusTarget != null) UiSelection.Focus(focusTarget);
         else UiSelection.Clear();
+    }
+
+    private void ApplyTheme()
+    {
+        UiTheme.Apply(pauseScreen.transform);
+        UiTheme.Apply(victoryScreen.transform);
+        UiTheme.Apply(defeatScreen.transform, UiTheme.Danger);
+        UiTheme.StyleButton(pauseButton);
+        alarmBar.ApplyTheme();
+
+        Image hintImage = hintRoot.GetComponent<Image>();
+        if (hintImage != null) UiTheme.Frame(hintImage);
+        hintText.color = UiTheme.Cream;
+        hintText.fontStyle = FontStyle.Bold;
     }
 
     private void BuildExtras()
@@ -282,11 +313,13 @@ public class GameHudView : MonoBehaviour
         chip.sizeDelta = new Vector2(200f, 34f);
         exposureChip = chip.gameObject.AddComponent<Image>();
         exposureChip.raycastTarget = false;
+        exposureChip.sprite = UiTheme.RoundedSprite(12);
+        exposureChip.type = Image.Type.Sliced;
 
         exposureText = UiFactory.CreateText(chip, "Text", 20, Color.white, TextAnchor.MiddleCenter);
         exposureText.fontStyle = FontStyle.Bold;
         UiFactory.Stretch(exposureText.rectTransform);
-        SetExposed(false);
+        SetExposure(false, false);
 
         RectTransform staminaRect = UiFactory.CreateRect("StaminaBar", chip.parent);
         staminaRect.anchorMin = staminaRect.anchorMax = chip.anchorMin;

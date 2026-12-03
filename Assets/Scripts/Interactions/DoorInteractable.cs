@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -31,14 +30,14 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     private Rigidbody2D rb;
     private Collider2D doorCollider;
+    private readonly DoorConditions conditions = new DoorConditions();
+
+    private Rigidbody2D rb;
+    private Transform player;
     private AudioSource audioSource;
     private float closedAngle;
-    private bool isOpen;
     private float swingAngle;
-
-    private readonly List<IDoorController> controllers = new List<IDoorController>();
-    private readonly HashSet<IDoorController> active = new HashSet<IDoorController>();
-    private readonly HashSet<IDoorController> activeAtStart = new HashSet<IDoorController>();
+    private bool isOpen;
 
     public Transform HintAnchor => transform;
 
@@ -60,6 +59,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     private bool IsControlled => controllers.Count > 0;
     private bool NeedsCard => requiredCard != null && !requiredCard.IsCollected;
 
+    private bool NeedsCard => !isOpen && requiredCard != null && !requiredCard.IsCollected;
     private float TargetAngle => isOpen ? closedAngle + swingAngle : closedAngle;
 
     private void Awake()
@@ -71,6 +71,10 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
         swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
+
+        PlayerStatus status = FindAnyObjectByType<PlayerStatus>();
+        if (status != null)
+            player = status.transform;
     }
 
     private void OnEnable()
@@ -86,35 +90,26 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public bool CanInteract(PlayerInteraction player) => true;
 
-    public bool IsLocked(PlayerInteraction player) => IsControlled || NeedsCard;
+    public bool IsLocked(PlayerInteraction player) => conditions.Any || NeedsCard;
 
     public string GetActionHint(PlayerInteraction player)
     {
-        if (NeedsCard && !isOpen)
+        if (NeedsCard)
             return "Зачинено: потрібна картка доступу";
-
-        if (!IsControlled)
+        if (!conditions.Any)
             return isOpen ? "Зачинити двері" : "Відчинити двері";
-
         if (isOpen)
             return "Відчинено";
 
-        foreach (IDoorController controller in controllers)
-            if (!active.Contains(controller))
-                return "Зачинено: " + controller.Requirement;
-
-        return "Зачинено";
+        IDoorController unmet = conditions.FirstUnmet();
+        return unmet != null ? "Зачинено: " + unmet.Requirement : "Зачинено";
     }
 
     public void Interact(PlayerInteraction player)
     {
-        if (IsControlled || (NeedsCard && !isOpen))
-        {
-            Play(lockedSound);
-            return;
-        }
-
-        if (isOpen)
+        if (IsLocked(player))
+            audioSource.PlayClip(lockedSound);
+        else if (isOpen)
             SetOpen(false);
         else
             SetOpen(true, player.transform.position);
@@ -124,45 +119,9 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     public void SetOpen(bool open, Vector2 opener)
     {
         if (open && !isOpen)
-        {
-            float rad = closedAngle * Mathf.Deg2Rad;
-            Vector2 along = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
-            Vector2 toOpener = opener - (Vector2)transform.position;
-            float side = along.x * toOpener.y - along.y * toOpener.x;
-            swingAngle = side > 0f ? -Mathf.Abs(openAngle) : Mathf.Abs(openAngle);
-        }
+            swingAngle = SwingAwayFrom(opener);
 
         SetOpen(open);
-    }
-
-    // стартовий стан беремо з умов, щоб після рестарту двері і термінали не розходились
-    public void AddController(IDoorController controller, bool activeOnStart)
-    {
-        if (controllers.Contains(controller))
-            return;
-
-        controllers.Add(controller);
-        if (activeOnStart)
-        {
-            active.Add(controller);
-            activeAtStart.Add(controller);
-        }
-
-        startsOpen = activeAtStart.Count == controllers.Count;
-        isOpen = startsOpen;
-
-        if (rb != null)
-            SnapToTarget();
-    }
-
-    public void SetControllerActive(IDoorController controller, bool isActive)
-    {
-        if (isActive)
-            active.Add(controller);
-        else
-            active.Remove(controller);
-
-        SetOpen(active.Count == controllers.Count);
     }
 
     public void SetOpen(bool open)
@@ -171,22 +130,47 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
             return;
 
         isOpen = open;
-        Play(isOpen ? openSound : closeSound);
+        audioSource.PlayClip(isOpen ? openSound : closeSound);
     }
 
-    private void Play(AudioClip clip)
+    // стартовий стан беремо з умов, щоб після рестарту двері і термінали не розходились
+    public void AddController(IDoorController controller, bool activeOnStart)
     {
-        if (clip != null)
-            audioSource.PlayOneShot(clip);
+        if (!conditions.Add(controller, activeOnStart))
+            return;
+
+        startsOpen = conditions.AllMetAtStart;
+        isOpen = startsOpen;
+
+        if (rb != null)
+            SnapToTarget();
+    }
+
+    public void SetControllerActive(IDoorController controller, bool isActive)
+    {
+        conditions.Set(controller, isActive);
+
+        if (conditions.AllMet && player != null)
+            SetOpen(true, player.position);
+        else
+            SetOpen(conditions.AllMet);
     }
 
     public void ResetState()
     {
-        active.Clear();
-        active.UnionWith(activeAtStart);
+        conditions.Reset();
         swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
+    }
+
+    private float SwingAwayFrom(Vector2 point)
+    {
+        float rad = closedAngle * Mathf.Deg2Rad;
+        Vector2 along = new Vector2(Mathf.Cos(rad), Mathf.Sin(rad));
+        Vector2 toPoint = point - (Vector2)transform.position;
+        float side = along.x * toPoint.y - along.y * toPoint.x;
+        return side > 0f ? -Mathf.Abs(openAngle) : Mathf.Abs(openAngle);
     }
 
     private void SnapToTarget()
@@ -199,12 +183,7 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     private void FixedUpdate()
     {
-        float newAngle = Mathf.MoveTowardsAngle(
-            rb.rotation,
-            TargetAngle,
-            rotationSpeed * Time.fixedDeltaTime
-        );
-
-        rb.MoveRotation(newAngle);
+        float angle = Mathf.MoveTowardsAngle(rb.rotation, TargetAngle, rotationSpeed * Time.fixedDeltaTime);
+        rb.MoveRotation(angle);
     }
 }

@@ -28,6 +28,25 @@ public class MainMenuView : MonoBehaviour
         settingsButton.onClick.AddListener(() => SettingsClicked?.Invoke());
         backButton.onClick.AddListener(() => BackClicked?.Invoke());
         quitButton.onClick.AddListener(() => QuitClicked?.Invoke());
+
+        UiTheme.Apply(transform);
+        AddGlow();
+    }
+
+    private void AddGlow()
+    {
+        Transform background = transform.Find("Background");
+        if (background == null) return;
+
+        RectTransform glow = UiFactory.CreateRect("Glow", background);
+        glow.anchorMin = glow.anchorMax = Vector2.one;
+        glow.anchoredPosition = new Vector2(-180f, -160f);
+        glow.sizeDelta = new Vector2(1000f, 1000f);
+
+        Image image = glow.gameObject.AddComponent<Image>();
+        image.sprite = UiTheme.CircleSprite();
+        image.color = UiTheme.Glow;
+        image.raycastTarget = false;
     }
 
     private void Start()
@@ -67,7 +86,7 @@ public class MainMenuView : MonoBehaviour
         layout.childForceExpandWidth = sourceLayout.childForceExpandWidth;
         layout.childForceExpandHeight = sourceLayout.childForceExpandHeight;
 
-        Text title = UiFactory.CreateText(column, "Title", 64, new Color(0.10f, 0.95f, 1f), TextAnchor.MiddleCenter);
+        Text title = UiFactory.CreateText(column, "Title", 64, UiTheme.Yellow, TextAnchor.MiddleCenter);
         title.text = "НАЛАШТУВАННЯ";
         title.fontStyle = FontStyle.Bold;
         UiFactory.SetHeight(title.gameObject, 110f);
