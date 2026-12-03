@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -18,7 +19,12 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
 
     private Rigidbody2D playerRb;
     private PlayerMovement movement;
+    private PlayerStatus status;
     private DraggableBox heldBox;
+    private HidingSpot hidingSpot;
+    private Vector2 positionBeforeHiding;
+    private Renderer[] renderers;
+    private Collider2D[] colliders;
 
     private readonly Collider2D[] hitBuffer = new Collider2D[16];
     private readonly RaycastHit2D[] losBuffer = new RaycastHit2D[8];
@@ -30,11 +36,17 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
     private Color originalColor;
 
     public bool IsHoldingBox => heldBox != null;
+    public bool IsHiding => hidingSpot != null;
+    public bool IsCrawling => crawl != null;
+
+    private Coroutine crawl;
 
     public string CurrentHint
     {
         get
         {
+            if (hidingSpot != null)
+                return GameManager.IsGameplayActive ? InteractKeyLabel + "Вийти зі схованки" : string.Empty;
             if (!movement.InputEnabled) return string.Empty;
             if (heldBox != null) return InteractKeyLabel + "Відпустити контейнер";
             if (currentTarget == null) return string.Empty;
@@ -48,6 +60,7 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
     {
         get
         {
+            if (hidingSpot != null) return GameManager.IsGameplayActive ? hidingSpot.HintAnchor : null;
             if (!movement.InputEnabled) return null;
             if (heldBox != null) return heldBox.transform;
             return currentTarget?.HintAnchor;
@@ -58,6 +71,9 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
     {
         playerRb = GetComponent<Rigidbody2D>();
         movement = GetComponent<PlayerMovement>();
+        status = GetComponent<PlayerStatus>();
+        renderers = GetComponentsInChildren<Renderer>();
+        colliders = GetComponentsInChildren<Collider2D>();
 
         if (blockingLayers.value == 0)
             blockingLayers = LayerMask.GetMask("rooms");
@@ -76,15 +92,22 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         if (heldBox != null && !heldBox.IsGrabbed)
             ReleaseHeld();
 
+        bool ePressed = Keyboard.current != null &&
+                        Keyboard.current.eKey.wasPressedThisFrame;
+
+        if (hidingSpot != null)
+        {
+            if (ePressed && GameManager.IsGameplayActive)
+                LeaveHiding();
+            return;
+        }
+
         if (!movement.InputEnabled)
         {
             currentTarget = null;
             ClearHighlight();
             return;
         }
-
-        bool ePressed = Keyboard.current != null &&
-                        Keyboard.current.eKey.wasPressedThisFrame;
 
         if (heldBox != null)
         {
@@ -120,6 +143,88 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
             heldBox = null;
         }
         movement.SetHoldingBox(false);
+    }
+
+    public void EnterHiding(HidingSpot spot)
+    {
+        if (spot == null || hidingSpot != null || heldBox != null)
+            return;
+
+        hidingSpot = spot;
+        positionBeforeHiding = playerRb.position;
+        currentTarget = null;
+        ClearHighlight();
+
+        movement.ResetMotion();
+        movement.InputEnabled = false;
+        SetBodyVisible(false);
+        MoveTo(spot.transform.position);
+        status.SetHidden(true);
+        spot.SetOccupied(true, true);
+    }
+
+    public void LeaveHiding(bool playSound = true)
+    {
+        if (hidingSpot == null)
+            return;
+
+        MoveTo(positionBeforeHiding);
+        SetBodyVisible(true);
+        movement.InputEnabled = true;
+        status.SetHidden(false);
+        hidingSpot.SetOccupied(false, playSound);
+        hidingSpot = null;
+    }
+
+    // поки гравець у вентиляції, його не видно і він не керується
+    public void CrawlTo(Vector2 exit, float duration)
+    {
+        if (crawl != null || hidingSpot != null || heldBox != null)
+            return;
+
+        crawl = StartCoroutine(Crawl(exit, duration));
+    }
+
+    private IEnumerator Crawl(Vector2 exit, float duration)
+    {
+        currentTarget = null;
+        ClearHighlight();
+        movement.ResetMotion();
+        movement.InputEnabled = false;
+        SetBodyVisible(false);
+        status.SetHidden(true);
+
+        yield return new WaitForSeconds(duration);
+
+        MoveTo(exit);
+        StopCrawl();
+    }
+
+    public void StopCrawl()
+    {
+        if (crawl == null)
+            return;
+
+        StopCoroutine(crawl);
+        crawl = null;
+        SetBodyVisible(true);
+        movement.InputEnabled = true;
+        status.SetHidden(false);
+    }
+
+    private void MoveTo(Vector2 position)
+    {
+        playerRb.position = position;
+        playerRb.linearVelocity = Vector2.zero;
+        transform.position = new Vector3(position.x, position.y, transform.position.z);
+    }
+
+    private void SetBodyVisible(bool visible)
+    {
+        foreach (Renderer r in renderers)
+            r.enabled = visible;
+        foreach (Collider2D c in colliders)
+            c.enabled = visible;
     }
 
     private void FindNearestTarget()
@@ -212,6 +317,8 @@ public class PlayerInteraction : MonoBehaviour, IInteractionHintSource
         currentTarget = null;
         ClearHighlight();
         ReleaseHeld();
+        LeaveHiding(false);
+        StopCrawl();
     }
 
     private void OnDrawGizmosSelected()

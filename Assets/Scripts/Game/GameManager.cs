@@ -208,6 +208,8 @@ public class GameManager : MonoBehaviour
             stars = 3;
             if (Model.MaxAlarm > 0.01f) stars--;
             if (Model.PathHintsUsed > 0) stars--;
+            if (DataPickup.Total > 0 && DataPickup.Found == DataPickup.Total)
+                stars = Mathf.Min(3, stars + 1);
 
             if (best <= 0f || Model.AttemptTime < best)
             {

@@ -12,10 +12,16 @@ public class PlayerStatus : MonoBehaviour, IResettable
     private Color normalColor = Color.white;
     private Vector3 startPosition;
     private Quaternion startRotation;
+    private Vector3 respawnPosition;
 
-    public bool IsInShadow { get; private set; }
+    private bool inShadowZone;
+
+    // у схованці гравця теж не видно: охоронці, камери й лампи перевіряють саме IsInShadow
+    public bool IsInShadow => inShadowZone || IsHidden;
+    public bool IsHidden { get; private set; }
     public bool IsCaught { get; private set; }
     public bool HasWon { get; private set; }
+    public Vector3 RespawnPosition => respawnPosition;
 
     private void Awake()
     {
@@ -38,15 +44,26 @@ public class PlayerStatus : MonoBehaviour, IResettable
 
         startPosition = transform.position;
         startRotation = transform.rotation;
+        respawnPosition = startPosition;
+    }
+
+    public void SetRespawnPoint(Vector3 position)
+    {
+        respawnPosition = new Vector3(position.x, position.y, startPosition.z);
     }
 
     public void SetInShadow(bool inShadow)
     {
-        if (IsCaught || HasWon || IsInShadow == inShadow) return;
+        if (IsCaught || HasWon || inShadowZone == inShadow) return;
 
-        IsInShadow = inShadow;
+        inShadowZone = inShadow;
         if (spriteRenderer != null)
             spriteRenderer.color = inShadow ? shadowColor : normalColor;
+    }
+
+    public void SetHidden(bool hidden)
+    {
+        IsHidden = hidden;
     }
 
     public void Caught()
@@ -63,6 +80,7 @@ public class PlayerStatus : MonoBehaviour, IResettable
         if (IsCaught || HasWon) return;
 
         HasWon = true;
+        respawnPosition = startPosition;
         Freeze();
         GameManager.Instance?.Win();
     }
@@ -70,12 +88,16 @@ public class PlayerStatus : MonoBehaviour, IResettable
     public void ResetState()
     {
         if (interaction != null)
+        {
             interaction.ReleaseHeld();
+            interaction.LeaveHiding(false);
+            interaction.StopCrawl();
+        }
 
-        transform.SetPositionAndRotation(startPosition, startRotation);
+        transform.SetPositionAndRotation(respawnPosition, startRotation);
         if (rb != null)
         {
-            rb.position = startPosition;
+            rb.position = respawnPosition;
             rb.linearVelocity = Vector2.zero;
         }
 
@@ -84,7 +106,8 @@ public class PlayerStatus : MonoBehaviour, IResettable
 
         IsCaught = false;
         HasWon = false;
-        IsInShadow = false;
+        inShadowZone = false;
+        IsHidden = false;
 
         if (spriteRenderer != null)
             spriteRenderer.color = normalColor;

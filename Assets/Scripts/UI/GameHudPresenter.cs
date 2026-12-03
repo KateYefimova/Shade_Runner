@@ -85,6 +85,13 @@ public class GameHudPresenter : IDisposable
         string text = $"Час: {FormatTime(result.Time)}     Спроба: {result.Attempt}\n" +
                       $"Макс. тривога: {result.MaxAlarm * 100f:0}%     Підказки шляху: {result.PathHints}";
 
+        if (DataPickup.Total > 0)
+        {
+            text += $"\nЗнайдено даних: {DataPickup.Found}/{DataPickup.Total}";
+            if (result.Won && DataPickup.Found == DataPickup.Total)
+                text += "  (бонус +1 зірка)";
+        }
+
         if (!result.Won) return text;
 
         string best = result.IsNewBest
