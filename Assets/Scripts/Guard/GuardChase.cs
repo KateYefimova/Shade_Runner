@@ -18,6 +18,8 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
 
     [Header("Chase Settings")]
     [SerializeField] private float chaseSpeed = 3f;
+    [Tooltip("Дотик: якщо гравець ближче за цю відстань (центр до центра), гра закінчується " +
+             "в будь-якому стані охоронця, навіть коли гравець у тіні.")]
     [SerializeField] private float catchDistance = 0.6f;
 
     [Header("Search Settings")]
@@ -80,6 +82,10 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
     {
         // Пауза, перемога, поразка: жодних переходів станів, звуків і нових цілей.
         if (!GameManager.IsGameplayActive)
+            return;
+
+        // Дотик убиває миттєво в будь-якому стані й не залежить від світла чи тіні.
+        if (TryCatchOnContact())
             return;
 
         if (guardVision.IsPlayerDetected)
@@ -187,23 +193,32 @@ public class GuardChase : MonoBehaviour, IResettable, INoiseListener
         guardPatrol.StopNavigation();
     }
 
+    // true, якщо гравця спіймано дотиком (гра вже завершується).
+    private bool TryCatchOnContact()
+    {
+        Transform player = guardVision.PlayerTarget;
+
+        if (player == null)
+            return false;
+
+        if (Vector2.Distance(rb.position, player.position) > catchDistance)
+            return false;
+
+        PlayerStatus status = player.GetComponent<PlayerStatus>();
+
+        if (status == null)
+            return false;
+
+        status.Caught();
+        return true;
+    }
+
     private void ChasePlayer()
     {
         Transform player = guardVision.PlayerTarget;
 
         if (player == null)
             return;
-
-        if (Vector2.Distance(rb.position, player.position)
-            <= catchDistance)
-        {
-            PlayerStatus status = player.GetComponent<PlayerStatus>();
-
-            if (status != null)
-                status.Caught();
-
-            return;
-        }
 
         guardPatrol.SetNavigationSpeed(chaseSpeed);
         guardPatrol.SetNavigationDestination(player.position);
