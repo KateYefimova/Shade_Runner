@@ -12,6 +12,7 @@ public class PlayerStatus : MonoBehaviour, IResettable
     private Color normalColor = Color.white;
     private Vector3 startPosition;
     private Quaternion startRotation;
+    private Vector3 respawnPosition;
 
     private bool inShadowZone;
 
@@ -20,6 +21,7 @@ public class PlayerStatus : MonoBehaviour, IResettable
     public bool IsHidden { get; private set; }
     public bool IsCaught { get; private set; }
     public bool HasWon { get; private set; }
+    public Vector3 RespawnPosition => respawnPosition;
 
     private void Awake()
     {
@@ -42,6 +44,12 @@ public class PlayerStatus : MonoBehaviour, IResettable
 
         startPosition = transform.position;
         startRotation = transform.rotation;
+        respawnPosition = startPosition;
+    }
+
+    public void SetRespawnPoint(Vector3 position)
+    {
+        respawnPosition = new Vector3(position.x, position.y, startPosition.z);
     }
 
     public void SetInShadow(bool inShadow)
@@ -72,6 +80,7 @@ public class PlayerStatus : MonoBehaviour, IResettable
         if (IsCaught || HasWon) return;
 
         HasWon = true;
+        respawnPosition = startPosition;
         Freeze();
         GameManager.Instance?.Win();
     }
@@ -84,10 +93,10 @@ public class PlayerStatus : MonoBehaviour, IResettable
             interaction.LeaveHiding(false);
         }
 
-        transform.SetPositionAndRotation(startPosition, startRotation);
+        transform.SetPositionAndRotation(respawnPosition, startRotation);
         if (rb != null)
         {
-            rb.position = startPosition;
+            rb.position = respawnPosition;
             rb.linearVelocity = Vector2.zero;
         }
 

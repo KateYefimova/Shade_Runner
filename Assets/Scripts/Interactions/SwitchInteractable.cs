@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Collider2D))]
-public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable
+public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable, IDoorController
 {
     [SerializeField] private DoorInteractable[] controlledDoors;
     [SerializeField] private bool startsOn = false;
@@ -19,13 +19,14 @@ public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable
     private AudioSource audioSource;
 
     public Transform HintAnchor => transform;
+    public string Requirement => "потрібен термінал";
 
     private void Awake()
     {
         audioSource = SfxSource.Create(gameObject);
 
         foreach (DoorInteractable door in controlledDoors)
-            door.LockToSwitch(startsOn);
+            door.AddController(this, startsOn);
 
         isOn = startsOn;
         UpdateIndicator();
@@ -43,7 +44,7 @@ public class SwitchInteractable : MonoBehaviour, IInteractable, IResettable
         isOn = !isOn;
 
         foreach (DoorInteractable door in controlledDoors)
-            door.SetOpen(isOn);
+            door.SetControllerActive(this, isOn);
 
         if (switchSound != null)
             audioSource.PlayOneShot(switchSound);

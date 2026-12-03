@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -16,10 +17,14 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     private AudioSource audioSource;
     private float closedAngle;
     private bool isOpen;
-    private bool controlledBySwitch;
     private float swingAngle;
 
+    private readonly List<IDoorController> controllers = new List<IDoorController>();
+    private readonly HashSet<IDoorController> active = new HashSet<IDoorController>();
+    private readonly HashSet<IDoorController> activeAtStart = new HashSet<IDoorController>();
+
     public Transform HintAnchor => transform;
+    private bool IsControlled => controllers.Count > 0;
 
     private float TargetAngle => isOpen ? closedAngle + swingAngle : closedAngle;
 
@@ -35,19 +40,26 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public bool CanInteract(PlayerInteraction player) => true;
 
-    public bool IsLocked(PlayerInteraction player) => controlledBySwitch;
+    public bool IsLocked(PlayerInteraction player) => IsControlled;
 
     public string GetActionHint(PlayerInteraction player)
     {
-        if (controlledBySwitch)
-            return isOpen ? "Відчинено терміналом" : "Зачинено: потрібен термінал";
+        if (!IsControlled)
+            return isOpen ? "Зачинити двері" : "Відчинити двері";
 
-        return isOpen ? "Зачинити двері" : "Відчинити двері";
+        if (isOpen)
+            return "Відчинено";
+
+        foreach (IDoorController controller in controllers)
+            if (!active.Contains(controller))
+                return "Зачинено: " + controller.Requirement;
+
+        return "Зачинено";
     }
 
     public void Interact(PlayerInteraction player)
     {
-        if (controlledBySwitch)
+        if (IsControlled)
         {
             Play(lockedSound);
             return;
@@ -74,15 +86,34 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
         SetOpen(open);
     }
 
-    // стартовий стан беремо з термінала, щоб після рестарту двері і термінал не розходились
-    public void LockToSwitch(bool openAtStart)
+    // стартовий стан беремо з умов, щоб після рестарту двері і термінали не розходились
+    public void AddController(IDoorController controller, bool activeOnStart)
     {
-        controlledBySwitch = true;
-        startsOpen = openAtStart;
-        isOpen = openAtStart;
+        if (controllers.Contains(controller))
+            return;
+
+        controllers.Add(controller);
+        if (activeOnStart)
+        {
+            active.Add(controller);
+            activeAtStart.Add(controller);
+        }
+
+        startsOpen = activeAtStart.Count == controllers.Count;
+        isOpen = startsOpen;
 
         if (rb != null)
             SnapToTarget();
+    }
+
+    public void SetControllerActive(IDoorController controller, bool isActive)
+    {
+        if (isActive)
+            active.Add(controller);
+        else
+            active.Remove(controller);
+
+        SetOpen(active.Count == controllers.Count);
     }
 
     public void SetOpen(bool open)
@@ -102,6 +133,8 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
 
     public void ResetState()
     {
+        active.Clear();
+        active.UnionWith(activeAtStart);
         swingAngle = openAngle;
         isOpen = startsOpen;
         SnapToTarget();
