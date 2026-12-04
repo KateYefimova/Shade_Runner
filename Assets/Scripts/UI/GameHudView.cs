@@ -45,6 +45,7 @@ public class GameHudView : MonoBehaviour
     private ResultStatsView victoryStats;
     private ResultStatsView defeatStats;
     private Text pathHintLabel;
+    private Text lureCountLabel;
     private Image exposureChip;
     private Text exposureText;
     private GameObject staminaBar;
@@ -121,6 +122,10 @@ public class GameHudView : MonoBehaviour
         staminaFill.anchorMax = new Vector2(Mathf.Clamp01(value), 1f);
         staminaFillImage.color = exhausted ? new Color(1f, 0.35f, 0.3f) : new Color(0.4f, 0.85f, 1f);
         UpdateStaminaVisibility();
+    }
+    public void SetLures(int current, int max)
+    {
+        lureCountLabel.text = $"Приманки: {current}/{max}";
     }
 
     private void UpdateStaminaVisibility()
@@ -299,6 +304,20 @@ public class GameHudView : MonoBehaviour
         SetPathHint(false);
 
         controlsHint = BuildControlsHint(hintRoot.transform.parent);
+        lureCountLabel = UiFactory.CreateText(
+            hintRoot.transform.parent,
+            "LureCountLabel",
+            22,
+            UiTheme.Cream,
+            TextAnchor.MiddleRight);
+
+        RectTransform lureRect = lureCountLabel.rectTransform;
+        lureRect.anchorMin = lureRect.anchorMax = new Vector2(1f, 0f);
+        lureRect.pivot = new Vector2(1f, 0f);
+        lureRect.anchoredPosition = new Vector2(-28f, 24f);
+        lureRect.sizeDelta = new Vector2(260f, 40f);
+
+        SetLures(3, 3);
         introLabel = BuildIntroLabel(hintRoot.transform.parent);
         BuildExposureChip(alarmBar.transform);
     }
@@ -367,7 +386,7 @@ public class GameHudView : MonoBehaviour
 
         Text text = UiFactory.CreateText(panel, "Text", 24, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter);
         UiFactory.Stretch(text.rectTransform);
-        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     Q — крок у тінь     E — дія     H — шлях     Esc — пауза    F - оглушення охоронця   ПКМ - приманка";
+        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     Q — крок у тінь     E — дія    H — шлях     Esc — пауза    F - оглушення охоронця   ПКМ - приманка";
 
         CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0f;

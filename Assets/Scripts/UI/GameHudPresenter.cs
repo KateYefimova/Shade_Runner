@@ -20,6 +20,7 @@ public class GameHudPresenter : IDisposable
         model.PathHintChanged += view.SetPathHint;
         model.ExposureChanged += OnExposureChanged;
         model.StaminaChanged += OnStaminaChanged;
+        model.LuresChanged += view.SetLures;
 
         view.PauseClicked += game.Pause;
         view.ResumeClicked += game.Resume;
@@ -34,6 +35,7 @@ public class GameHudPresenter : IDisposable
         OnStaminaChanged();
         lastState = model.State;
         OnStateChanged(model.State);
+        view.SetLures(model.LuresLeft, model.MaxLures);
         if (model.IsPlaying) view.ShowControls(5f, 1f);
     }
 
@@ -46,6 +48,7 @@ public class GameHudPresenter : IDisposable
         model.PathHintChanged -= view.SetPathHint;
         model.ExposureChanged -= OnExposureChanged;
         model.StaminaChanged -= OnStaminaChanged;
+        model.LuresChanged -= view.SetLures;
 
         view.PauseClicked -= game.Pause;
         view.ResumeClicked -= game.Resume;
