@@ -367,7 +367,7 @@ public class GameHudView : MonoBehaviour
 
         Text text = UiFactory.CreateText(panel, "Text", 24, new Color(0.85f, 0.9f, 1f), TextAnchor.MiddleCenter);
         UiFactory.Stretch(text.rectTransform);
-        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     Q — крок у тінь     E — дія     H — шлях     Esc — пауза";
+        text.text = "WASD — рух     Shift — тихий крок     Пробіл — біг     Q — крок у тінь     E — дія     H — шлях     Esc — пауза    F - оглушення охоронця   ПКМ - приманка";
 
         CanvasGroup group = panel.gameObject.AddComponent<CanvasGroup>();
         group.alpha = 0f;

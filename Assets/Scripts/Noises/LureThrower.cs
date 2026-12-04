@@ -5,27 +5,25 @@ using UnityEngine.InputSystem;
 // Кидання приманки (додаткове завдання №15).
 // Вішається на героя. Права кнопка миші кидає приманку в точку курсора.
 // Приманка падає, створює шум (NoiseSystem), охоронець поблизу іде перевірити місце.
-public class LureThrower : MonoBehaviour, IResettable
+public class LureThrower : MonoBehaviour, IResettable, ILureSource
 {
-    [Header("Throw")]
-    [Tooltip("Скільки приманок на спробу. Повтор відновлює кількість.")]
-    [SerializeField] private int maxLures = 3;
+    [Header("Throw")] [Tooltip("Скільки приманок на спробу. Повтор відновлює кількість.")] [SerializeField]
+    private int maxLures = 3;
+
     [SerializeField] private float maxThrowDistance = 7f;
-    [Tooltip("Швидкість польоту приманки (юніти/с).")]
-    [SerializeField] private float throwSpeed = 12f;
+
+    [Tooltip("Швидкість польоту приманки (юніти/с).")] [SerializeField]
+    private float throwSpeed = 12f;
+
     [SerializeField] private float cooldown = 0.5f;
-    [Tooltip("Шари стін/перешкод: приманка падає перед ними (той самий шар, що в GuardVision).")]
-    [SerializeField] private LayerMask obstacleLayer;
 
-    [Header("Noise")]
-    [SerializeField] private float noiseRadius = 7f;
+    [Tooltip("Шари стін/перешкод: приманка падає перед ними (той самий шар, що в GuardVision).")] [SerializeField]
+    private LayerMask obstacleLayer;
 
-    [Header("Aim")]
-    [Tooltip("Якщо порожньо - Camera.main.")]
-    [SerializeField] private Camera aimCamera;
+    [Header("Noise")] [SerializeField] private float noiseRadius = 7f;
 
-    [Header("UI (тимчасово, доки немає лічильника на Canvas)")]
-    [SerializeField] private bool showDebugCounter = true;
+    [Header("Aim")] [Tooltip("Якщо порожньо - Camera.main.")] [SerializeField]
+    private Camera aimCamera;
 
     private int luresLeft;
     private float nextThrowTime;
@@ -106,23 +104,5 @@ public class LureThrower : MonoBehaviour, IResettable
     {
         luresLeft = maxLures;
         nextThrowTime = 0f;
-    }
-
-    private void OnGUI()
-    {
-        if (!showDebugCounter)
-            return;
-
-        GUIStyle style = new GUIStyle(GUI.skin.label)
-        {
-            fontSize = 18,
-            fontStyle = FontStyle.Bold
-        };
-        style.normal.textColor = Color.white;
-
-        GUI.Label(
-            new Rect(20f, Screen.height - 44f, 320f, 32f),
-            "Приманки (ПКМ): " + luresLeft + "/" + maxLures,
-            style);
     }
 }

@@ -18,6 +18,8 @@ public class GameSessionModel
     public bool IsInShadow { get; private set; }
     public float Stamina { get; private set; } = 1f;
     public bool StaminaExhausted { get; private set; }
+    public int LuresLeft { get; private set; }
+    public int MaxLures { get; private set; }
     public AttemptResult LastResult { get; private set; }
 
     public bool IsPlaying => State == GameState.Playing;
@@ -29,6 +31,7 @@ public class GameSessionModel
     public event Action<bool> PathHintChanged;
     public event Action ExposureChanged;
     public event Action StaminaChanged;
+    public event Action<int, int> LuresChanged;
     public event Action AttemptStarted;
 
     public void SetState(GameState newState, LoseReason reason = LoseReason.None)
@@ -82,6 +85,19 @@ public class GameSessionModel
         Stamina = value;
         StaminaExhausted = exhausted;
         StaminaChanged?.Invoke();
+    }
+    public void SetLures(int current, int max)
+    {
+        max = Mathf.Max(0, max);
+        current = Mathf.Clamp(current, 0, max);
+
+        if (LuresLeft == current && MaxLures == max)
+            return;
+
+        LuresLeft = current;
+        MaxLures = max;
+
+        LuresChanged?.Invoke(LuresLeft, MaxLures);
     }
 
     public void SetExposure(bool exposed, bool inShadow)

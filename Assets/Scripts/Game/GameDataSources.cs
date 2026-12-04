@@ -22,3 +22,9 @@ public interface IStaminaSource
     float Stamina { get; }
     bool IsExhausted { get; }
 }
+
+public interface ILureSource
+{
+    int LuresLeft { get; }
+    int MaxLures { get; }
+}
