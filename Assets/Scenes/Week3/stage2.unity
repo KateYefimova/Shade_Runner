@@ -18064,10 +18064,10 @@ MonoBehaviour:
     rid: 5076115950212218955
   m_ShadowCastingSource: 2
   m_ShadowMesh:
-    m_Mesh: {fileID: 2010119618}
+    m_Mesh: {fileID: 1654343128}
     m_LocalBounds:
-      m_Center: {x: 4.4999847, y: 3.5, z: 0}
-      m_Extent: {x: 19.499985, y: 14.5, z: 0}
+      m_Center: {x: 2.4999847, y: 7.5, z: 0}
+      m_Extent: {x: 6.4999847, y: 9.5, z: 0}
     m_EdgeProcessing: 1
     m_TrimEdge: 0
     m_FlipX: 0
@@ -20132,8 +20132,8 @@ Mesh:
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 
   m_BakedTriangleCollisionMesh: 
-  'm_MeshMetrics[0]': 1
-  'm_MeshMetrics[1]': 1
+  m_MeshMetrics[0]: 1
+  m_MeshMetrics[1]: 1
   m_MeshOptimizationFlags: 1
   m_StreamData:
     serializedVersion: 2
@@ -21621,8 +21621,8 @@ Mesh:
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 
   m_BakedTriangleCollisionMesh: 
-  'm_MeshMetrics[0]': 1
-  'm_MeshMetrics[1]': 1
+  m_MeshMetrics[0]: 1
+  m_MeshMetrics[1]: 1
   m_MeshOptimizationFlags: 1
   m_StreamData:
     serializedVersion: 2
