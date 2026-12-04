@@ -47,14 +47,7 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
-        foreach (MonoBehaviour mb in FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None))
-        {
-            if (mb is IAlarmSource alarm) alarmSources.Add(alarm);
-            if (mb is IInteractionHintSource hint) hintSources.Add(hint);
-            if (mb is IExposureSource exposure) exposureSources.Add(exposure);
-            if (mb is IStaminaSource stamina) staminaSources.Add(stamina);
-            if (mb is ILureSource lure) lureSources.Add(lure);
-        }
+        CollectSources();
 
         Camera main = Camera.main;
         if (main != null && main.GetComponent<CameraFlyby>() == null)
@@ -248,35 +241,87 @@ public class GameManager : MonoBehaviour
             SceneManager.LoadScene(next);
         });
     }
+    
+    private void CollectSources()
+    {
+        MonoBehaviour[] sceneBehaviours =
+            FindObjectsByType<MonoBehaviour>(FindObjectsSortMode.None);
+
+        foreach (MonoBehaviour behaviour in sceneBehaviours)
+        {
+            if (behaviour is IAlarmSource alarm)
+                alarmSources.Add(alarm);
+
+            if (behaviour is IInteractionHintSource hint)
+                hintSources.Add(hint);
+
+            if (behaviour is IExposureSource exposure)
+                exposureSources.Add(exposure);
+
+            if (behaviour is IStaminaSource stamina)
+                staminaSources.Add(stamina);
+
+            if (behaviour is ILureSource lure)
+                lureSources.Add(lure);
+        }
+    }
+
 
     private void PollSources()
     {
-        if (alarmSources.Count > 0)
+        if (!PollAlarm()) return;
+
+        PollExposure();
+        PollStamina();
+        PollLures();
+        PollInteractionHint();
+    }
+
+    private bool PollAlarm()
+    {
+        if (alarmSources.Count == 0)
+            return true;
+
+        Model.SetAlarm(ReadAlarm());
+
+        if (Model.Alarm >= 1f)
         {
-            Model.SetAlarm(ReadAlarm());
-            if (Model.Alarm >= 1f)
-            {
-                Lose(LoseReason.MaxAlarm);
-                return;
-            }
+            Lose(LoseReason.MaxAlarm);
+            return false;
         }
 
+        return true;
+    }
+
+    private void PollExposure()
+    {
         bool exposed = false;
         bool inShadow = false;
+
         foreach (IExposureSource exposure in exposureSources)
         {
             if (exposure is Object obj && obj == null) continue;
+
             if (exposure.IsExposed) exposed = true;
             if (exposure.IsInShadow) inShadow = true;
         }
-        Model.SetExposure(exposed, inShadow && !exposed);
 
+        Model.SetExposure(exposed, inShadow && !exposed);
+    }
+
+    private void PollStamina()
+    {
         foreach (IStaminaSource stamina in staminaSources)
         {
             if (stamina is Object obj && obj == null) continue;
+
             Model.SetStamina(stamina.Stamina, stamina.IsExhausted);
             break;
         }
+    }
+
+    private void PollLures()
+    {
         foreach (ILureSource lure in lureSources)
         {
             if (lure is Object obj && obj == null) continue;
@@ -284,12 +329,14 @@ public class GameManager : MonoBehaviour
             Model.SetLures(lure.LuresLeft, lure.MaxLures);
             break;
         }
+    }
 
-        if (hintSources.Count > 0)
-        {
-            IInteractionHintSource source = ReadHintSource();
-            Model.SetHint(source?.CurrentHint, source?.CurrentHintTarget);
-        }
+    private void PollInteractionHint()
+    {
+        if (hintSources.Count == 0) return;
+
+        IInteractionHintSource source = ReadHintSource();
+        Model.SetHint(source?.CurrentHint, source?.CurrentHintTarget);
     }
 
     private float ReadAlarm()
