@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody2D))]
@@ -8,14 +9,30 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     [SerializeField] private bool startsOpen = false;
     [SerializeField] private KeycardPickup requiredCard;
 
+    [Header("Guards")]
+    [Tooltip("Охоронці самі відчиняють ці двері, коли йдуть крізь них (завдання №20). " +
+             "Двері з терміналами чи карткою охоронці не відчиняють.")]
+    [SerializeField] private bool guardsCanOpen = false;
+
     [Header("Sounds")]
     [SerializeField] private AudioClip openSound;
     [SerializeField] private AudioClip closeSound;
     [SerializeField] private AudioClip lockedSound;
 
+    private static readonly List<DoorInteractable> allDoors = new List<DoorInteractable>();
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetStatics()
+    {
+        allDoors.Clear();
+    }
+
+    public static IReadOnlyList<DoorInteractable> All => allDoors;
+
     private readonly DoorConditions conditions = new DoorConditions();
 
     private Rigidbody2D rb;
+    private Collider2D doorCollider;
     private Transform player;
     private AudioSource audioSource;
     private float closedAngle;
@@ -23,13 +40,37 @@ public class DoorInteractable : MonoBehaviour, IInteractable, IResettable
     private bool isOpen;
 
     public Transform HintAnchor => transform;
+    public bool IsOpen => isOpen;
+
+    // двері дійшли до цільового положення (повністю відчинені або зачинені)
+    public bool IsSettled => rb != null && Mathf.Abs(Mathf.DeltaAngle(rb.rotation, TargetAngle)) < 1f;
+
+    public bool CanGuardOpen => guardsCanOpen && !conditions.Any && requiredCard == null;
 
     private bool NeedsCard => !isOpen && requiredCard != null && !requiredCard.IsCollected;
     private float TargetAngle => isOpen ? closedAngle + swingAngle : closedAngle;
 
+    // найближча точка стулки: під час відчинення вона рухається
+    public Vector2 ClosestPoint(Vector2 from)
+    {
+        return doorCollider != null ? doorCollider.ClosestPoint(from) : (Vector2)transform.position;
+    }
+
+    private void OnEnable()
+    {
+        if (!allDoors.Contains(this))
+            allDoors.Add(this);
+    }
+
+    private void OnDisable()
+    {
+        allDoors.Remove(this);
+    }
+
     private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
+        doorCollider = GetComponentInChildren<Collider2D>();
         audioSource = SfxSource.Create(gameObject);
         closedAngle = rb.rotation;
         swingAngle = openAngle;
